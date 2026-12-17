@@ -145,38 +145,45 @@ function Shell({ nav, quick, perms, user, org, orgs, children }: Props) {
         </main>
       </div>
 
-      {/* Mobile tab bar */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 border-t bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label={t("a11y.mainNav")}>
-        <div className="mx-auto grid max-w-lg" style={{ gridTemplateColumns: "repeat(" + (mobileMain.length + (mobileMore.length ? 1 : 0)) + ", minmax(0, 1fr))" }}>
+      {/* Mobile docked tab bar: 44px+ touch targets, short labels so 360px phones never collide */}
+      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-black/[0.08] bg-surface/92 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_-12px_rgb(17_24_39/0.12)] backdrop-blur-xl lg:hidden dark:border-white/[0.08]" aria-label={t("a11y.mainNav")}>
+        <div className="mx-auto grid max-w-lg px-1" style={{ gridTemplateColumns: "repeat(" + (mobileMain.length + (mobileMore.length ? 1 : 0)) + ", minmax(0, 1fr))" }}>
           {mobileMain.map((k) => {
             const item = NAV[k];
             const active = isActive(pathname, item.href);
+            const full = t(item.label);
+            const short = full.split(/s+/)[0];
             return (
-              <Link key={k} href={item.href} aria-current={active ? "page" : undefined} className={cn("tap flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold", active ? "text-foreground" : "text-muted-foreground")}>
-                <span className={cn("grid h-7 w-12 place-items-center rounded-full transition-all duration-300", active ? "scale-105 bg-brand text-brand-foreground" : "")}>
-                  <item.icon className="size-5" />
+              <Link key={k} href={item.href} aria-label={full} aria-current={active ? "page" : undefined} className={cn("tap flex h-16 min-w-0 w-full flex-col items-center justify-center gap-1 px-0.5 text-[11px] font-semibold", active ? "text-foreground" : "text-muted-foreground")}>
+                <span className={cn("grid h-7 w-12 place-items-center rounded-full transition-all duration-200", active ? "scale-105 bg-brand text-brand-foreground shadow-[0_4px_12px_-4px_rgb(16_185_129/0.75)]" : "")}>
+                  <item.icon className="size-[19px]" strokeWidth={active ? 2.4 : 2} />
                 </span>
-                <span className="truncate px-1">{t(item.label)}</span>
+                <span className="max-w-full truncate leading-none">{short}</span>
               </Link>
             );
           })}
           {mobileMore.length > 0 && (
-            <button type="button" onClick={() => setMoreOpen(true)} className="tap flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold text-muted-foreground">
-              <span className="grid h-7 w-12 place-items-center rounded-full"><Menu className="size-5" /></span>
-              {t("nav.more")}
+            <button type="button" onClick={() => setMoreOpen(true)} aria-label={t("nav.more")} className={cn("tap flex h-16 min-w-0 w-full flex-col items-center justify-center gap-1 px-0.5 text-[11px] font-semibold", mobileMore.some((k) => isActive(pathname, NAV[k].href)) ? "text-foreground" : "text-muted-foreground")}>
+              <span className={cn("grid h-7 w-12 place-items-center rounded-full transition-all duration-200", mobileMore.some((k) => isActive(pathname, NAV[k].href)) && "bg-brand text-brand-foreground shadow-[0_4px_12px_-4px_rgb(16_185_129/0.75)]")}><Menu className="size-[19px]" /></span>
+              <span className="max-w-full truncate leading-none">{t("nav.more")}</span>
             </button>
           )}
         </div>
       </nav>
       <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
-        <SheetContent side="bottom" className="rounded-t-3xl pb-[calc(env(safe-area-inset-bottom)+16px)]">
-          <SheetTitle className="px-5 pt-5">{t("nav.more")}</SheetTitle>
+        <SheetContent side="bottom" className="rounded-t-[24px] pb-[calc(env(safe-area-inset-bottom)+18px)]">
+          <span aria-hidden className="mx-auto mt-2.5 block h-1 w-10 rounded-full bg-foreground/15" />
+          <SheetTitle className="px-5 pt-3 pb-2 font-heading text-lg font-extrabold tracking-[-0.02em]">{t("nav.more")}</SheetTitle>
           <div className="grid gap-1 px-3 pb-2">
             {mobileMore.map((k) => {
               const item = NAV[k];
+              const active = isActive(pathname, item.href);
               return (
-                <Link key={k} href={item.href} className="tap flex h-12 items-center gap-3 rounded-xl px-3 font-semibold hover:bg-muted">
-                  <item.icon className="size-5 text-muted-foreground" /> {t(item.label)}
+                <Link key={k} href={item.href} onClick={() => setMoreOpen(false)} className={cn("tap flex h-12 items-center gap-3 rounded-xl px-3 font-semibold", active ? "bg-brand-soft text-brand-ink" : "hover:bg-muted")}>
+                  <span className={cn("grid size-8 place-items-center rounded-lg", active ? "bg-brand text-brand-foreground" : "bg-muted text-muted-foreground")}>
+                    <item.icon className="size-[18px]" />
+                  </span>
+                  {t(item.label)}
                 </Link>
               );
             })}

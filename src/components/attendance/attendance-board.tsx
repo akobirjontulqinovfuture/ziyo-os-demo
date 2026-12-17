@@ -136,11 +136,17 @@ export function AttendanceBoard({ lessonId, cancelled, notStarted, canMark, stud
           const m = state[s.id];
           return (
             <li key={s.id} className="px-4 py-2.5 md:px-5">
-              {/* Phones: full name on its own line, the five big buttons under it. Wider screens: one row. */}
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 sm:flex-nowrap">
-                <span className="num w-5 shrink-0 text-right text-xs font-semibold text-muted-foreground">{i + 1}</span>
-                <span className="min-w-0 flex-1 truncate text-[15px] font-semibold max-sm:basis-[calc(100%-2rem)]">{s.name}</span>
-                <div className="flex shrink-0 gap-1 max-sm:ml-8 max-sm:w-[calc(100%-2rem)] max-sm:justify-between" role="radiogroup" aria-label={s.name}>
+              {/* Tactile labeled segmented pills: 4-col thumb bar under name on phones, crisp inline pills on wider screens */}
+              <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:gap-3">
+                <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                  <span className="num w-5 shrink-0 text-right text-xs font-semibold text-muted-foreground">{i + 1}</span>
+                  <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{s.name}</span>
+                  {m?.grade && <span className="num rounded-md bg-brand-soft px-1.5 py-0.5 text-xs font-bold text-brand-ink">{m.grade}</span>}
+                  <button type="button" onClick={() => setOpenRow(openRow === s.id ? null : s.id)} aria-expanded={openRow === s.id} aria-label={t("att.more")} className={cn("tap grid size-9 shrink-0 place-items-center rounded-xl text-muted-foreground hover:bg-muted lg:order-last", (m?.grade || m?.comment) && "bg-muted text-foreground")}>
+                    <MessageSquare className="size-4" />
+                  </button>
+                </div>
+                <div className="grid shrink-0 grid-cols-4 gap-1.5 rounded-2xl bg-muted/60 p-1 lg:flex lg:gap-1" role="radiogroup" aria-label={s.name}>
                   {OPTS.map((o) => {
                     const on = m?.status === o.s;
                     return (
@@ -153,16 +159,17 @@ export function AttendanceBoard({ lessonId, cancelled, notStarted, canMark, stud
                         title={t(o.key)}
                         disabled={disabled}
                         onClick={() => { if (o.s === "present") setWave((w) => ({ n: w.n + 1, ids: [s.id] })); change({ [s.id]: { status: o.s } }); }}
-                        className={cn("tap relative grid size-10 place-items-center rounded-[10px] border disabled:opacity-50 sm:size-11", on ? o.on : "bg-surface text-muted-foreground hover:border-foreground/30")}
+                        className={cn(
+                          "tap relative flex h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border border-transparent px-1.5 text-[11px] font-bold disabled:opacity-50 lg:h-10 lg:flex-row lg:gap-1.5 lg:px-3 lg:text-xs",
+                          on ? o.on + " shadow-xs" : "bg-surface/80 text-muted-foreground hover:border-foreground/20 hover:text-foreground",
+                        )}
                       >
-                        <o.icon className="size-[18px]" strokeWidth={2.4} />
+                        <o.icon className="size-4 shrink-0" strokeWidth={2.4} />
+                        <span className="max-w-full truncate leading-none">{t(o.key)}</span>
                         {on && o.s === "present" && wave.n > 0 && wave.ids.includes(s.id) && <Burst key={wave.n} delay={wave.ids.length > 1 ? i * 35 : 0} />}
                       </button>
                     );
                   })}
-                  <button type="button" onClick={() => setOpenRow(openRow === s.id ? null : s.id)} aria-expanded={openRow === s.id} aria-label={t("att.more")} className={cn("tap grid size-10 place-items-center rounded-[10px] text-muted-foreground hover:bg-muted sm:size-11", (m?.grade || m?.comment) && "text-foreground")}>
-                    <MessageSquare className="size-4" />
-                  </button>
                 </div>
               </div>
               {openRow === s.id && (

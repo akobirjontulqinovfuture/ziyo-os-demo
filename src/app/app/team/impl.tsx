@@ -96,6 +96,10 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                     <span className="min-w-0">
                       <span className="block truncate font-bold">{x.name}</span>
                       <span className="num block truncate text-xs text-muted-foreground">{formatPhone(x.phone) || "—"}</span>
+                      <span className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold md:hidden">
+                        <span className="rounded-full bg-muted px-2 py-0.5 text-foreground/80">{t("team.groupsN", { n: x.groups })}</span>
+                        <span className="text-brand-ink">{x.salary_type === "percent" ? t("team.salary.percentOf", { n: x.salary_value }) : x.salary_type === "fixed" ? <Money value={x.salary_value} /> : <Money value={x.salary_value} />}</span>
+                      </span>
                     </span>
                   </span>
                   <span className="hidden text-sm text-muted-foreground md:block">{t("team.groupsN", { n: x.groups })}</span>

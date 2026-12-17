@@ -44,6 +44,7 @@ export function LeadsBoard({ leads: initial, options, focus, course, canConvert,
   const [seen, setSeen] = useState(initial);
   if (seen !== initial) { setSeen(initial); setLeads(initial); } // server data refreshed
   const [dragId, setDragId] = useState<string | null>(null);
+  const [mobileStage, setMobileStage] = useState<Stage>("new");
   const [convert, setConvert] = useState<Lead | null>(null);
   const [lost, setLost] = useState<Lead | null>(null);
   const [open, setOpen] = useState<Lead | null>(null);
@@ -109,10 +110,23 @@ export function LeadsBoard({ leads: initial, options, focus, course, canConvert,
           {options.courses.map((c) => <Chip key={c.id} on={courseFilter === c.id} onClick={() => setCourseFilter(c.id)}>{c.name}</Chip>)}
         </div>
       )}
+      {/* Mobile stage selector pills: native 360px experience, one crisp column at a time */}
+      <div className="scrollbar-none -mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 pb-1 md:hidden" role="tablist" aria-label={t("nav.leads")}>
+        {STAGES.map((s) => {
+          const on = mobileStage === s;
+          return (
+            <button key={s} type="button" role="tab" aria-selected={on} onClick={() => setMobileStage(s)} className={cn("tap inline-flex h-10 shrink-0 items-center gap-2 rounded-full border px-3.5 text-[13px] font-bold", on ? "border-ink bg-ink text-surface" : "bg-surface text-muted-foreground")}>
+              <span className={cn("size-2 rounded-full", DOT[s])} aria-hidden />
+              <span>{t(("leads.stage." + s) as Key)}</span>
+              <span className={cn("num rounded-full px-1.5 py-0.5 text-[11px]", on ? "bg-surface/20 text-surface" : "bg-muted text-foreground")}>{byStage[s].length}</span>
+            </button>
+          );
+        })}
+      </div>
       <DndContext sensors={sensors} onDragStart={(e) => setDragId(String(e.active.id))} onDragCancel={() => setDragId(null)} onDragEnd={onDragEnd}>
-        <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-4 md:mx-0 md:grid md:snap-none md:grid-cols-5 md:overflow-visible md:px-0">
+        <div className="grid gap-3 pb-4 md:grid-cols-5">
           {STAGES.map((s) => (
-            <Column key={s} stage={s} count={byStage[s].length}>
+            <Column key={s} stage={s} count={byStage[s].length} hiddenMobile={mobileStage !== s}>
               {byStage[s].length === 0 ? (
                 <p className="rounded-xl border border-dashed px-3 py-6 text-center text-xs text-muted-foreground">{t(("leads.empty." + s) as Key)}</p>
               ) : (
@@ -142,11 +156,11 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
   return <button type="button" onClick={onClick} aria-pressed={on} className={cn("tap shrink-0 rounded-full border px-3.5 py-1.5 text-[13px] font-semibold", on ? "border-ink bg-ink text-surface" : "bg-surface hover:border-foreground/30")}>{children}</button>;
 }
 
-function Column({ stage, count, children }: { stage: Stage; count: number; children: React.ReactNode }) {
+function Column({ stage, count, hiddenMobile, children }: { stage: Stage; count: number; hiddenMobile?: boolean; children: React.ReactNode }) {
   const { t } = useT();
   const { setNodeRef, isOver } = useDroppable({ id: stage });
   return (
-    <section ref={setNodeRef} aria-label={t(("leads.stage." + stage) as Key)} className={cn("flex w-[82vw] max-w-[320px] shrink-0 snap-start flex-col rounded-2xl bg-muted/60 p-2 transition-colors duration-150 md:w-auto md:max-w-none", isOver && "bg-brand-soft ring-2 ring-brand/40")}>
+    <section ref={setNodeRef} aria-label={t(("leads.stage." + stage) as Key)} className={cn("flex flex-col rounded-2xl bg-muted/60 p-2.5 transition-colors duration-150 md:p-2", hiddenMobile && "hidden md:flex", isOver && "bg-brand-soft ring-2 ring-brand/40")}>
       <header className="flex items-center gap-2 px-2 pt-1.5 pb-2.5">
         <span className={cn("size-2 rounded-full", DOT[stage])} aria-hidden />
         <h2 className="text-[13px] font-bold">{t(("leads.stage." + stage) as Key)}</h2>

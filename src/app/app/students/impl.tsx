@@ -95,18 +95,25 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
                 const debt = debtMap.get(s.id) ?? 0;
                 return (
                   <li key={s.id} className="trow group relative">
-                    <Link href={"/app/student?id=" + s.id} className="tap grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_140px_110px] md:px-5">
+                    <Link href={"/app/student?id=" + s.id} className="tap grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3.5 md:grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_140px_110px] md:gap-x-4 md:gap-y-1 md:px-5 md:py-3">
                       <span className="flex min-w-0 items-center gap-3">
-                        <Initials name={s.full_name} className="transition-transform duration-300 group-hover:scale-110" />
+                        <Initials name={s.full_name} className="size-10 transition-transform duration-300 group-hover:scale-105 md:size-9" />
                         <span className="min-w-0">
-                          <span className="block truncate font-bold">{s.full_name}</span>
+                          <span className="block truncate text-[15px] font-bold md:text-sm">{s.full_name}</span>
                           <span className="num block truncate text-xs text-muted-foreground">{formatPhone(s.phone) || "—"}</span>
                         </span>
                       </span>
                       <span className="hidden min-w-0 gap-1 overflow-hidden md:flex">{s.groups ? s.groups.split(", ").map((g) => <span key={g} className="truncate rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-foreground/75">{g}</span>) : <span className="rounded-full bg-warn-soft px-2.5 py-1 text-xs font-semibold text-warn">{t("students.noGroup")}</span>}</span>
-                      <span className="text-right text-sm font-bold">{money && debt > 0 ? <span className="inline-flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-danger" /><Money value={debt} className="text-danger" /></span> : money ? <span className="font-medium text-muted-foreground">—</span> : null}</span>
+                      <span className="text-right text-sm font-bold">{money && debt > 0 ? <span className="inline-flex items-center gap-1.5"><span className="size-1.5 shrink-0 rounded-full bg-danger" /><Money value={debt} className="text-danger" /></span> : money ? <span className="font-medium text-muted-foreground">—</span> : null}</span>
                       <span className="hidden text-right transition-opacity duration-200 group-hover:opacity-0 md:block">
                         <Pill tone={s.status === "active" ? "green" : s.status === "paused" ? "amber" : "gray"}>{t(("student.status." + s.status) as "student.status.active")}</Pill>
+                      </span>
+                      {/* Mobile card footer: group chips + status pill */}
+                      <span className="col-span-2 flex flex-wrap items-center justify-between gap-1.5 pl-[52px] md:hidden">
+                        <span className="flex min-w-0 flex-wrap gap-1">
+                          {s.groups ? s.groups.split(", ").map((g) => <span key={g} className="max-w-[210px] truncate rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-semibold text-foreground/80">{g}</span>) : <span className="rounded-full bg-warn-soft px-2.5 py-0.5 text-[11px] font-semibold text-warn">{t("students.noGroup")}</span>}
+                        </span>
+                        <Pill tone={s.status === "active" ? "green" : s.status === "paused" ? "amber" : "gray"} className="h-5 px-2 text-[11px]">{t(("student.status." + s.status) as "student.status.active")}</Pill>
                       </span>
                     </Link>
                     <RowActions studentId={s.id} phone={s.phone} href={"/app/student?id=" + s.id} />

@@ -56,7 +56,8 @@ export function CommandPalette({ open, onOpenChange, nav, quick, perms }: { open
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent showCloseButton={false} className="top-[12vh] max-w-[calc(100%-1.5rem)] translate-y-0 gap-0 overflow-hidden rounded-[24px] border-0 p-0 shadow-[0_40px_90px_-30px_rgb(17_24_39/0.55)] ring-1 ring-black/[0.06] sm:max-w-[620px] dark:ring-white/[0.08]">
+      <DialogContent showCloseButton={false} className="top-[12vh] max-w-[calc(100%-1.5rem)] translate-y-0 gap-0 overflow-hidden rounded-[24px] border-0 p-0 shadow-[0_40px_90px_-30px_rgb(17_24_39/0.55)] ring-1 ring-black/[0.06] sm:max-w-[620px] dark:ring-white/[0.08] max-sm:sheet-up max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:rounded-t-[24px] max-sm:rounded-b-none max-sm:pb-[env(safe-area-inset-bottom)]">
+        <span aria-hidden className="mx-auto mt-2.5 block h-1 w-10 rounded-full bg-foreground/15 sm:hidden" />
         <DialogTitle className="sr-only">{t("search.open")}</DialogTitle>
         <Cmdk label={t("search.open")} shouldFilter loop className="flex flex-col">
           <div className="flex items-center gap-3 border-b px-5">

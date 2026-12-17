@@ -4,7 +4,7 @@ import { ArrowLeft, Phone } from "lucide-react";
 import { getContext } from "@/server/context";
 import { loadStudent } from "@/server/queries/student";
 import { getT } from "@/i18n/server";
-import { Card, CardHead, Money, Pill, Empty } from "@/components/kit";
+import { Card, CardHead, Money, Pill, Empty, Initials } from "@/components/kit";
 import { can } from "@/lib/permissions";
 import { formatPhone, uuid } from "@/lib/validation";
 import { formatUZS } from "@/lib/money";
@@ -33,19 +33,23 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
   return (
     <>
       <Link href="/app/students" className="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" />{t("nav.students")}</Link>
-      <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="font-heading text-[28px] leading-tight font-extrabold tracking-[-0.03em] md:text-[32px]">{s.full_name}</h1>
-            <Pill tone={s.status === "active" ? "green" : s.status === "paused" ? "amber" : "gray"}>{t(("student.status." + s.status) as Key)}</Pill>
-          </div>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
-            {s.phone && <a href={"tel:" + s.phone} className="num inline-flex items-center gap-1.5 font-semibold hover:text-foreground"><Phone className="size-3.5" />{formatPhone(s.phone)}</a>}
-            <span>{t("student.since", { date: s.created_at.slice(0, 10) })}</span>
-            {s.source && <span>{t("student.source")}: {s.source}</span>}
+      <div className="card-elevated mb-6 flex flex-col gap-4 rounded-[24px] border border-black/[0.07] bg-surface p-4 sm:p-5 md:flex-row md:items-center md:justify-between dark:border-white/[0.08]">
+        <div className="flex min-w-0 items-center gap-3.5 sm:gap-4">
+          <Initials name={s.full_name} className="size-14 text-lg sm:size-16 sm:text-xl" />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="font-heading text-[24px] leading-tight font-extrabold tracking-[-0.03em] sm:text-[28px] md:text-[32px]">{s.full_name}</h1>
+              <Pill tone={s.status === "active" ? "green" : s.status === "paused" ? "amber" : "gray"}>{t(("student.status." + s.status) as Key)}</Pill>
+            </div>
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground sm:text-sm">
+              {s.phone && <a href={"tel:" + s.phone} className="num inline-flex items-center gap-1.5 font-semibold text-foreground/80 hover:text-foreground"><Phone className="size-3.5 text-brand-ink" />{formatPhone(s.phone)}</a>}
+              <span className="num">{t("student.since", { date: s.created_at.slice(0, 10) })}</span>
+              {s.source && <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold">{s.source}</span>}
+            </div>
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {s.phone && <a href={"tel:" + s.phone} className="tap inline-flex h-10 items-center gap-1.5 rounded-full border bg-background px-3.5 text-xs font-bold hover:border-foreground/25 md:hidden"><Phone className="size-3.5 text-brand-ink" />{formatPhone(s.phone)}</a>}
           {money && <QuickButton kind="payment" preset={{ studentId: s.id, amount: money.debt || undefined }} label={t("quick.payment")} />}
           {write && <StudentActions student={{ id: s.id, fullName: s.full_name, phone: s.phone, birthDate: s.birth_date, status: s.status, parentName: data.parent?.full_name ?? "", parentPhone: data.parent?.phone ?? "" }} />}
         </div>
@@ -154,7 +158,12 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
               <div className="border-t px-5 py-4">
                 <div className="mb-4 flex flex-wrap gap-1" aria-label={t("student.attendance")}>
                   {data.attendance.slice(0, 40).reverse().map((a, i) => (
-                    <span key={i} title={a.date + " · " + t(("att." + a.status) as Key)} className={cn("size-4 rounded-[5px]", DOT[a.status])} />
+                    <span key={i} title={a.date + " · " + t(("att." + a.status) as Key)} className={cn("size-4 rounded-[5px] transition-transform hover:scale-125", DOT[a.status])} />
+                  ))}
+                </div>
+                <div className="mb-3 flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-semibold text-muted-foreground">
+                  {(["present", "late", "absent", "excused"] as const).map((k) => (
+                    <span key={k} className="inline-flex items-center gap-1.5"><span className={cn("size-2.5 rounded-[3px]", DOT[k])} />{t(("att." + k) as Key)}</span>
                   ))}
                 </div>
                 <ul className="grid gap-1">

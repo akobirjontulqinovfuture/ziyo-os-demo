@@ -3,7 +3,7 @@ import Link from "next/link";
 import { CalendarDays, ChevronLeft, ChevronRight, Users } from "lucide-react";
 import { getContext } from "@/server/context";
 import { getT } from "@/i18n/server";
-import { PageHeader, Card, Empty, Money } from "@/components/kit";
+import { PageHeader, Card, Empty, Money , Pill } from "@/components/kit";
 import { can } from "@/lib/permissions";
 import { addDays, isoWeekday, weekStart, toMin, fromMin } from "@/lib/schedule";
 import { todayTashkent } from "@/lib/time";
@@ -130,8 +130,28 @@ export default async function GroupsPage({ searchParams }: { searchParams: Promi
       {view === "day" && <DayList lessons={data.lessons} editable={editable} t={t} rooms={data.rooms} />}
 
       {view === "week" && (
-        <div className="scrollbar-none -mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
-          <div className="grid min-w-[880px] grid-cols-7 gap-2">
+        <>
+          {/* Mobile: clean vertical day-by-day stack (no cramped horizontal table on 360px phones) */}
+          <div className="grid gap-2.5 md:hidden">
+            {Array.from({ length: 7 }, (_, i) => addDays(ws, i)).map((d) => {
+              const list = data.lessons.filter((l) => l.date === d);
+              return (
+                <div key={d} className={cn("card-elevated rounded-[18px] border border-black/[0.07] bg-surface p-3 dark:border-white/[0.08]", d === today && "ring-2 ring-brand/60")}>
+                  <Link href={link({ view: "day", date: d })} className="mb-2 flex items-center justify-between text-xs font-bold">
+                    <span className={cn(d === today ? "text-brand-ink" : "text-foreground")}>{t(DAY[isoWeekday(d) - 1])}</span>
+                    <span className="num text-muted-foreground">{d}</span>
+                  </Link>
+                  {list.length === 0 ? (
+                    <span className="text-xs text-muted-foreground/70">—</span>
+                  ) : (
+                    <div className="grid gap-1.5">{list.map((l) => <WeekChip key={l.id} l={l} />)}</div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          <div className="scrollbar-none hidden overflow-x-auto md:block">
+          <div className="grid min-w-[820px] grid-cols-7 gap-2">
             {Array.from({ length: 7 }, (_, i) => addDays(ws, i)).map((d) => {
               const list = data.lessons.filter((l) => l.date === d);
               return (
@@ -149,10 +169,39 @@ export default async function GroupsPage({ searchParams }: { searchParams: Promi
             })}
           </div>
         </div>
+        </>
       )}
 
       {view === "teachers" && (
-        <Card className="overflow-x-auto">
+        <>
+          <div className="grid gap-3 md:hidden">
+            {data.teachers.map((tc) => {
+              const mine = data.lessons.filter((l) => l.teacher_id === tc.id && l.status === "scheduled");
+              const hours = Math.round(mine.reduce((s, l) => s + l.duration, 0) / 6) / 10;
+              return (
+                <Card key={tc.id} className="p-4">
+                  <div className="mb-3 flex items-center justify-between gap-2">
+                    <span className="font-bold">{tc.name}</span>
+                    <Pill tone="green"><span className="num">{hours}</span> {t("groups.hours")}</Pill>
+                  </div>
+                  <div className="grid gap-2">
+                    {Array.from({ length: 7 }, (_, i) => addDays(ws, i)).map((d) => {
+                      const dl = mine.filter((l) => l.date === d);
+                      if (dl.length === 0) return null;
+                      return (
+                        <div key={d}>
+                          <div className="mb-1 text-[11px] font-bold text-muted-foreground">{t(DAY[isoWeekday(d) - 1])} · <span className="num">{d.slice(8)}</span></div>
+                          <div className="grid gap-1">{dl.map((l) => <WeekChip key={l.id} l={l} compact />)}</div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </Card>
+              );
+            })}
+            {data.teachers.length === 0 && <Card><Empty title={t("groups.noTeachers")} /></Card>}
+          </div>
+          <Card className="hidden overflow-x-auto md:block">
           <table className="w-full min-w-[820px] text-sm">
             <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="px-4 py-3 font-bold">{t("group.teacher")}</th>{Array.from({ length: 7 }, (_, i) => <th key={i} className="px-2 py-3 font-bold">{t(DAY[i])} <span className="num font-medium">{addDays(ws, i).slice(8)}</span></th>)}<th className="px-3 py-3 text-right font-bold">{t("groups.hours")}</th></tr></thead>
             <tbody className="divide-y">
@@ -173,6 +222,7 @@ export default async function GroupsPage({ searchParams }: { searchParams: Promi
           </table>
           {data.teachers.length === 0 && <Empty title={t("groups.noTeachers")} />}
         </Card>
+        </>
       )}
 
       {view === "rooms" && <RoomsTimeline lessons={data.lessons} rooms={data.rooms} t={t} />}

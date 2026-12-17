@@ -113,10 +113,12 @@ function Row({ item, index }: { item: ActionItem; index: number }) {
       }
     });
 
+  const BAR: Record<number, string> = { 3: "border-l-danger", 2: "border-l-warn", 1: "border-l-brand" };
   return (
-    <li className={cn("rise relative px-3 py-1.5 transition-opacity duration-300", pending && "opacity-50")} style={{ animationDelay: 120 + index * 70 + "ms" }}>
-      <div className="flex flex-col gap-3 rounded-2xl px-2 py-3 transition-colors duration-200 hover:bg-muted/60 sm:flex-row sm:items-start">
-        {(() => { const Icon = ICON[item.kind]; return <span aria-hidden className={cn("relative grid size-10 shrink-0 place-items-center rounded-[14px] transition-colors duration-300 max-sm:hidden", fired ? "bg-brand text-brand-foreground" : TILE[item.severity])}>{fired ? <CircleCheck className="size-[18px]" /> : <Icon className="size-[18px]" strokeWidth={2.2} />}{fired && <Burst />}</span>; })()}
+    <li className={cn("rise relative px-2.5 py-1 transition-opacity duration-300 sm:px-3", pending && "opacity-50")} style={{ animationDelay: 60 + index * 40 + "ms" }}>
+      <div className={cn("flex flex-col gap-3 rounded-2xl border-l-[3px] px-3 py-3 transition-colors duration-200 hover:bg-muted/60 sm:flex-row sm:items-start", BAR[item.severity] ?? "border-l-transparent", index === 0 && "bg-muted/40")}>
+        <div className="flex min-w-0 flex-1 items-start gap-3">
+        {(() => { const Icon = ICON[item.kind]; return <span aria-hidden className={cn("relative mt-0.5 grid size-9 shrink-0 place-items-center rounded-[12px] transition-colors duration-300 sm:size-10 sm:rounded-[14px]", fired ? "bg-brand text-brand-foreground" : TILE[item.severity])}>{fired ? <CircleCheck className="size-[18px]" /> : <Icon className="size-[18px]" strokeWidth={2.2} />}{fired && <Burst />}</span>; })()}
         <div className="min-w-0 flex-1">
           <p className="text-[15px] leading-snug font-bold">{t((base + (many ? ".titleMany" : ".title")) as Key, p)}</p>
           <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">{why}</p>
@@ -143,9 +145,10 @@ function Row({ item, index }: { item: ActionItem; index: number }) {
             </ul>
           )}
         </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          <Button onClick={act} size="sm" className="h-9 px-3.5">{t((base + (many ? ".ctaMany" : ".cta")) as Key)}</Button>
-          <Button onClick={snooze} variant="ghost" size="icon-sm" className="size-9" aria-label={t("today.later")} title={t("today.later")}>
+        </div>
+        <div className="flex shrink-0 items-center gap-2 max-sm:pl-12">
+          <Button onClick={act} size="sm" className="h-10 flex-1 px-4 sm:h-9 sm:flex-none sm:px-3.5">{t((base + (many ? ".ctaMany" : ".cta")) as Key)}</Button>
+          <Button onClick={snooze} variant="ghost" size="icon-sm" className="size-10 shrink-0 sm:size-9" aria-label={t("today.later")} title={t("today.later")}>
             <Clock3 className="size-4" />
           </Button>
         </div>

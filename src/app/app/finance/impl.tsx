@@ -214,9 +214,9 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
               {data.debtList.map((d) => {
                 const late = daysAgo(d.oldest, today);
                 return (
-                  <li key={d.id} className="trow group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 py-3 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_130px_140px_auto] md:px-5">
+                  <li key={d.id} className="trow group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3.5 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_130px_140px_auto] md:gap-x-4 md:px-5 md:py-3">
                     <span className="flex min-w-0 items-center gap-3">
-                      <Initials name={d.full_name} className="size-8 text-xs transition-transform duration-300 group-hover:scale-110" />
+                      <Initials name={d.full_name} className="size-9 text-xs transition-transform duration-300 group-hover:scale-105 md:size-8" />
                       <span className="min-w-0">
                       <Link href={"/app/student?id=" + d.id} className="block truncate font-bold hover:underline">{d.full_name}</Link>
                       <span className="num block truncate text-xs text-muted-foreground">{formatPhone(d.parent_phone ?? d.phone) || "—"}{d.parent_phone ? " · " + t("student.parent").toLowerCase() : ""}</span>
@@ -224,8 +224,12 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
                     </span>
                     <span className="hidden truncate text-sm text-muted-foreground md:block">{d.groups ?? "—"}</span>
                     <span className="hidden md:block"><Pill tone={late > 30 ? "red" : late > 7 ? "amber" : "gray"}>{late > 0 ? t("fin.lateDays", { n: late }) : t("fin.dueToday")}</Pill></span>
-                    <Money value={d.debt} className="text-right font-bold text-danger" />
-                    <span className="col-span-2 flex justify-end md:col-span-1">
+                    <Money value={d.debt} className="text-right text-sm font-extrabold text-danger md:text-base" />
+                    <span className="col-span-2 flex flex-wrap items-center justify-between gap-2 pl-12 md:col-span-1 md:justify-end md:pl-0">
+                      <span className="flex min-w-0 flex-wrap items-center gap-1.5 md:hidden">
+                        {d.groups && <span className="max-w-[160px] truncate rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-foreground/80">{d.groups}</span>}
+                        <Pill tone={late > 30 ? "red" : late > 7 ? "amber" : "gray"} className="h-5 px-2 text-[11px]">{late > 0 ? t("fin.lateDays", { n: late }) : t("fin.dueToday")}</Pill>
+                      </span>
                       <QuickButton kind="payment" variant="outline" preset={{ studentId: d.id, amount: d.debt }} label={t("fin.take")} />
                     </span>
                   </li>
