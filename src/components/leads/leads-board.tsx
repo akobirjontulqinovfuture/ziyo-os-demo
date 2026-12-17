@@ -111,7 +111,7 @@ export function LeadsBoard({ leads: initial, options, focus, course, canConvert,
         </div>
       )}
       {/* Mobile stage selector pills: native 360px experience, one crisp column at a time */}
-      <div className="scrollbar-none -mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 pb-1 md:hidden" role="tablist" aria-label={t("nav.leads")}>
+      <div className="scrollbar-none -mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 pb-1 lg:hidden" role="tablist" aria-label={t("nav.leads")}>
         {STAGES.map((s) => {
           const on = mobileStage === s;
           return (
@@ -124,7 +124,7 @@ export function LeadsBoard({ leads: initial, options, focus, course, canConvert,
         })}
       </div>
       <DndContext sensors={sensors} onDragStart={(e) => setDragId(String(e.active.id))} onDragCancel={() => setDragId(null)} onDragEnd={onDragEnd}>
-        <div className="grid gap-3 pb-4 md:grid-cols-5">
+        <div className="grid gap-3 pb-4 lg:grid-cols-5">
           {STAGES.map((s) => (
             <Column key={s} stage={s} count={byStage[s].length} hiddenMobile={mobileStage !== s}>
               {byStage[s].length === 0 ? (
@@ -139,7 +139,7 @@ export function LeadsBoard({ leads: initial, options, focus, course, canConvert,
           {dragging ? <CardBody lead={dragging} now={now} lifted /> : null}
         </DragOverlay>
       </DndContext>
-      <p className="mt-1 hidden text-xs text-muted-foreground md:block">{t("leads.hint")}</p>
+      <p className="mt-1 hidden text-xs text-muted-foreground lg:block">{t("leads.hint")}</p>
 
       {convert && <ConvertDialog lead={convert} options={options} onClose={() => setConvert(null)} />}
       {lost && <LostDialog lead={lost} onClose={() => setLost(null)} onDone={(reason) => markLost(lost, reason)} />}
@@ -160,7 +160,7 @@ function Column({ stage, count, hiddenMobile, children }: { stage: Stage; count:
   const { t } = useT();
   const { setNodeRef, isOver } = useDroppable({ id: stage });
   return (
-    <section ref={setNodeRef} aria-label={t(("leads.stage." + stage) as Key)} className={cn("flex flex-col rounded-2xl bg-muted/60 p-2.5 transition-colors duration-150 md:p-2", hiddenMobile && "hidden md:flex", isOver && "bg-brand-soft ring-2 ring-brand/40")}>
+    <section ref={setNodeRef} aria-label={t(("leads.stage." + stage) as Key)} className={cn("flex flex-col rounded-2xl bg-muted/60 p-2.5 transition-colors duration-150 md:p-2", hiddenMobile && "hidden lg:flex", isOver && "bg-brand-soft ring-2 ring-brand/40")}>
       <header className="flex items-center gap-2 px-2 pt-1.5 pb-2.5">
         <span className={cn("size-2 rounded-full", DOT[stage])} aria-hidden />
         <h2 className="text-[13px] font-bold">{t(("leads.stage." + stage) as Key)}</h2>

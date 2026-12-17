@@ -80,7 +80,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
       </div>
 
       <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="grid content-start gap-5">
+        <div className="grid min-w-0 content-start gap-5">
           <Card>
             <CardHead title={t("student.groups")} actions={write ? <EnrollButton studentId={s.id} /> : null} />
             {data.enrollments.length === 0 ? (
@@ -192,7 +192,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
           )}
         </div>
 
-        <div className="grid content-start gap-5">
+        <div className="grid min-w-0 content-start gap-5">
           <ParentCard parent={data.parent} canWrite={write} telegram={integrationStatus().telegram} />
           <Card>
             <CardHead title={t("student.notes")} />

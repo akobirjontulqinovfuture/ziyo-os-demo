@@ -152,7 +152,7 @@ function Shell({ nav, quick, perms, user, org, orgs, children }: Props) {
             const item = NAV[k];
             const active = isActive(pathname, item.href);
             const full = t(item.label);
-            const short = full.split(/s+/)[0];
+            const short = full.split(" ")[0];
             return (
               <Link key={k} href={item.href} aria-label={full} aria-current={active ? "page" : undefined} className={cn("tap flex h-16 min-w-0 w-full flex-col items-center justify-center gap-1 px-0.5 text-[11px] font-semibold", active ? "text-foreground" : "text-muted-foreground")}>
                 <span className={cn("grid h-7 w-12 place-items-center rounded-full transition-all duration-200", active ? "scale-105 bg-brand text-brand-foreground shadow-[0_4px_12px_-4px_rgb(16_185_129/0.75)]" : "")}>
