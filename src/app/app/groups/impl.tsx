@@ -1,0 +1,259 @@
+import { fmtDate } from "@/demo/datefmt";
+import Link from "next/link";
+import { CalendarDays, ChevronLeft, ChevronRight, Users } from "lucide-react";
+import { getContext } from "@/server/context";
+import { asUser } from "@/lib/db";
+import { getT } from "@/i18n/server";
+import { PageHeader, Card, Empty, Money } from "@/components/kit";
+import { can } from "@/lib/permissions";
+import { addDays, isoWeekday, weekStart, toMin, fromMin } from "@/lib/schedule";
+import { todayTashkent } from "@/lib/time";
+import { ensureLessons } from "@/server/domain";
+import { lessonsBetween, type LessonRow } from "@/server/queries/schedule";
+import { cn } from "@/lib/utils";
+import { QuickButton } from "@/components/quick/quick-button";
+import { LessonActions } from "@/components/schedule/lesson-actions";
+import { LOCALE_TAG } from "@/i18n/config";
+import type { Key } from "@/i18n/t";
+
+
+const COURSE_TONE = ["bg-brand-soft text-brand-ink", "bg-info-soft text-info", "bg-warn-soft text-warn", "bg-danger-soft text-danger", "bg-muted text-foreground"] as const;
+const VIEWS = ["groups", "day", "week", "teachers", "rooms"] as const;
+type View = (typeof VIEWS)[number];
+const DAY: Key[] = ["day.mon", "day.tue", "day.wed", "day.thu", "day.fri", "day.sat", "day.sun"];
+
+export default async function GroupsPage({ searchParams }: { searchParams: Promise<{ view?: string; date?: string; teacher?: string }> }) {
+  const ctx = await getContext();
+  const { t, locale } = await getT();
+  const sp = await searchParams;
+  const teacherOnly = !can(ctx.perms, "attendance.write") && can(ctx.perms, "attendance.own");
+  const view: View = (VIEWS as readonly string[]).includes(sp.view ?? "") ? (sp.view as View) : teacherOnly ? "week" : "groups";
+  const today = todayTashkent();
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(sp.date ?? "") ? sp.date! : today;
+  const ws = weekStart(date);
+  const editable = can(ctx.perms, "schedule.write");
+  const fmtDay = (d: string) => fmtDate(locale, new Date(d + "T00:00:00Z"), "short", "UTC");
+
+  const data = await asUser(ctx.userId, async (q) => {
+    if (view === "groups") {
+      return {
+        groups: await q<{ id: string; name: string; course: string; teacher: string | null; room: string | null; days: number[]; start: string; duration: number; capacity: number; enrolled: number; price: number }>(
+          `select g.id, g.name, c.name as course, t.full_name as teacher, r.name as room, g.days, to_char(g.start_time, 'HH24:MI') as start, g.duration_min as duration,
+                  g.capacity, coalesce(g.price_override, c.price) as price,
+                  (select count(*)::int from enrollments e where e.group_id = g.id and e.active) as enrolled
+             from groups g join courses c on c.id = g.course_id left join teachers t on t.id = g.teacher_id left join rooms r on r.id = g.room_id
+            where g.org_id = $1 and not g.archived ${teacherOnly ? "and g.teacher_id = $2" : ""} order by g.start_time, g.name`,
+          teacherOnly ? [ctx.org.id, ctx.teacherId] : [ctx.org.id],
+        ),
+        lessons: [] as LessonRow[],
+        teachers: [] as { id: string; name: string }[],
+        rooms: [] as { id: string; name: string }[],
+      };
+    }
+    const from = view === "day" || view === "rooms" ? date : ws;
+    const to = view === "day" || view === "rooms" ? date : addDays(ws, 6);
+    await ensureLessons(q, ctx.org.id, from, to);
+    const lessons = await lessonsBetween(q, ctx.org.id, from, to, teacherOnly ? ctx.teacherId ?? "00000000-0000-0000-0000-000000000000" : sp.teacher && /^[0-9a-f-]{36}$/.test(sp.teacher) ? sp.teacher : null);
+    const teachers = await q<{ id: string; name: string }>("select id, full_name as name from teachers where org_id = $1 and active order by full_name", [ctx.org.id]);
+    const rooms = await q<{ id: string; name: string }>("select id, name from rooms where org_id = $1 order by name", [ctx.org.id]);
+    return { groups: [], lessons, teachers, rooms };
+  });
+
+  const link = (o: { view?: View; date?: string }) => {
+    const u = new URLSearchParams();
+    u.set("view", o.view ?? view);
+    if ((o.date ?? date) !== today) u.set("date", o.date ?? date);
+    if (sp.teacher && (o.view ?? view) === view) u.set("teacher", sp.teacher);
+    return "/app/groups?" + u.toString();
+  };
+  const step = view === "week" || view === "teachers" ? 7 : 1;
+
+  return (
+    <>
+      <PageHeader title={t("nav.groups")} subtitle={teacherOnly ? t("groups.mySchedule") : undefined} actions={can(ctx.perms, "groups.write") ? <QuickButton kind="group" /> : null} />
+      <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <nav className="scrollbar-none -mx-4 flex gap-1 overflow-x-auto px-4 md:mx-0 md:px-0" aria-label={t("groups.views")}>
+          {VIEWS.filter((v) => !teacherOnly || v === "groups" || v === "day" || v === "week").map((v) => (
+            <Link key={v} href={link({ view: v })} aria-current={v === view ? "page" : undefined} className={cn("tap h-9 shrink-0 rounded-full border px-3.5 text-[13px] leading-9 font-semibold", v === view ? "border-ink bg-ink text-surface" : "bg-surface text-muted-foreground hover:text-foreground")}>
+              {t(("groups.view." + v) as Key)}
+            </Link>
+          ))}
+        </nav>
+        {view !== "groups" && (
+          <div className="flex items-center gap-1.5">
+            <Link href={link({ date: addDays(date, -step) })} className="tap grid size-9 place-items-center rounded-[10px] border bg-surface hover:border-foreground/25" aria-label={t("common.prev")}><ChevronLeft className="size-4" /></Link>
+            <Link href={link({ date: today })} className="tap h-9 rounded-[10px] border bg-surface px-3 text-[13px] leading-9 font-semibold hover:border-foreground/25">{t("common.today")}</Link>
+            <Link href={link({ date: addDays(date, step) })} className="tap grid size-9 place-items-center rounded-[10px] border bg-surface hover:border-foreground/25" aria-label={t("common.next")}><ChevronRight className="size-4" /></Link>
+            <span className="ml-2 text-sm font-semibold">{step === 7 ? fmtDay(ws) + " – " + fmtDay(addDays(ws, 6)) : fmtDay(date)}</span>
+          </div>
+        )}
+      </div>
+
+      {view === "groups" && (
+        data.groups.length === 0 ? (
+          <Card><Empty icon={<Users />} title={t("groups.empty")} text={t("groups.emptySub")} action={can(ctx.perms, "groups.write") ? <QuickButton kind="group" /> : undefined} /></Card>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {data.groups.map((g) => {
+              const free = g.capacity - g.enrolled;
+              return (
+                <Link key={g.id} href={"/app/group?id=" + g.id} className="tap lift group rounded-[20px] border border-black/[0.06] bg-surface p-4 shadow-soft hover:border-brand/30 dark:border-white/[0.06]">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className={cn("grid size-10 shrink-0 place-items-center rounded-[12px] text-[15px] font-extrabold transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105", COURSE_TONE[Math.abs([...g.course].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7)) % COURSE_TONE.length])}>{g.name.slice(0, 1)}</span>
+                      <div className="min-w-0">
+                      <div className="truncate text-[16px] font-extrabold tracking-[-0.01em]">{g.name}</div>
+                      <div className="truncate text-[13px] text-muted-foreground">{g.course}</div>
+                      </div>
+                    </div>
+                    <Money value={g.price} className="text-[13px] font-bold" />
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-1">
+                    {[1, 2, 3, 4, 5, 6, 7].map((d) => (
+                      <span key={d} className={cn("grid h-6 w-7 place-items-center rounded-md text-[11px] font-bold", g.days.includes(d) ? "bg-ink text-surface" : "bg-muted text-muted-foreground")}>{t(DAY[d - 1]).slice(0, 2)}</span>
+                    ))}
+                    <span className="num ml-1 self-center text-[13px] font-bold">{g.start}–{fromMin(toMin(g.start) + g.duration)}</span>
+                  </div>
+                  <div className="mt-3 text-[13px] text-muted-foreground">{[g.teacher, g.room].filter(Boolean).join(" · ") || "—"}</div>
+                  <div className="mt-3">
+                    <div className="flex justify-between text-xs font-semibold"><span>{t("groups.seats", { a: g.enrolled, b: g.capacity })}</span>{free > 0 ? <span className="text-brand-ink">{t("groups.free", { n: free })}</span> : <span className="text-muted-foreground">{t("group.full")}</span>}</div>
+                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted"><div className={cn("h-full rounded-full transition-[width] duration-500", free > 0 ? "bg-brand" : "bg-ink")} style={{ width: Math.min(100, (g.enrolled / g.capacity) * 100) + "%" }} /></div>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        )
+      )}
+
+      {view === "day" && <DayList lessons={data.lessons} editable={editable} t={t} rooms={data.rooms} />}
+
+      {view === "week" && (
+        <div className="scrollbar-none -mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
+          <div className="grid min-w-[880px] grid-cols-7 gap-2">
+            {Array.from({ length: 7 }, (_, i) => addDays(ws, i)).map((d) => {
+              const list = data.lessons.filter((l) => l.date === d);
+              return (
+                <div key={d} className={cn("min-h-40 rounded-[18px] border border-black/[0.06] bg-surface p-2 dark:border-white/[0.06]", d === today && "ring-2 ring-brand/60")}>
+                  <Link href={link({ view: "day", date: d })} className="mb-2 flex items-center justify-between px-1.5 pt-1 text-xs font-bold">
+                    <span className={cn(d === today ? "text-foreground" : "text-muted-foreground")}>{t(DAY[isoWeekday(d) - 1])}</span>
+                    <span className="num text-muted-foreground">{d.slice(8)}</span>
+                  </Link>
+                  <div className="grid gap-1.5">
+                    {list.map((l) => <WeekChip key={l.id} l={l} />)}
+                    {list.length === 0 && <span className="px-1.5 text-[11px] text-muted-foreground/60">—</span>}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {view === "teachers" && (
+        <Card className="overflow-x-auto">
+          <table className="w-full min-w-[820px] text-sm">
+            <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="px-4 py-3 font-bold">{t("group.teacher")}</th>{Array.from({ length: 7 }, (_, i) => <th key={i} className="px-2 py-3 font-bold">{t(DAY[i])} <span className="num font-medium">{addDays(ws, i).slice(8)}</span></th>)}<th className="px-3 py-3 text-right font-bold">{t("groups.hours")}</th></tr></thead>
+            <tbody className="divide-y">
+              {data.teachers.map((tc) => {
+                const mine = data.lessons.filter((l) => l.teacher_id === tc.id && l.status === "scheduled");
+                const hours = Math.round(mine.reduce((s, l) => s + l.duration, 0) / 6) / 10;
+                return (
+                  <tr key={tc.id} className="align-top">
+                    <td className="px-4 py-3 font-bold whitespace-nowrap">{tc.name}</td>
+                    {Array.from({ length: 7 }, (_, i) => addDays(ws, i)).map((d) => (
+                      <td key={d} className="px-1.5 py-2"><div className="grid gap-1">{mine.filter((l) => l.date === d).map((l) => <WeekChip key={l.id} l={l} compact />)}</div></td>
+                    ))}
+                    <td className="num px-3 py-3 text-right font-bold">{hours}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          {data.teachers.length === 0 && <Empty title={t("groups.noTeachers")} />}
+        </Card>
+      )}
+
+      {view === "rooms" && <RoomsTimeline lessons={data.lessons} rooms={data.rooms} t={t} />}
+    </>
+  );
+}
+
+function WeekChip({ l, compact }: { l: LessonRow; compact?: boolean }) {
+  const cancelled = l.status === "cancelled";
+  return (
+    <Link href={"/app/group?id=" + l.group_id + "&lesson=" + l.id} className={cn("tap block rounded-lg border px-2 py-1.5 text-[12px] leading-tight hover:border-foreground/30", cancelled ? "bg-muted text-muted-foreground line-through" : "bg-background", l.clash && !cancelled && "border-danger bg-danger-soft")}>
+      <div className="num font-bold">{l.start}</div>
+      <div className="truncate font-semibold">{l.group}</div>
+      {!compact && <div className="truncate text-[11px] text-muted-foreground">{l.room ?? l.teacher ?? ""}</div>}
+    </Link>
+  );
+}
+
+function DayList({ lessons, editable, t, rooms }: { lessons: LessonRow[]; editable: boolean; t: (k: Key, p?: Record<string, string | number>) => string; rooms: { id: string; name: string }[] }) {
+  if (lessons.length === 0) return <Card><Empty icon={<CalendarDays />} title={t("lessons.noneDay")} /></Card>;
+  return (
+    <Card className="divide-y overflow-hidden">
+      {lessons.map((l) => {
+        const cancelled = l.status === "cancelled";
+        const done = l.enrolled > 0 && l.marked >= l.enrolled;
+        return (
+          <div key={l.id} className={cn("flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center md:px-5", l.clash && !cancelled && "bg-danger-soft/50")}>
+            <div className="num w-24 shrink-0 font-bold">{l.start}<span className="text-muted-foreground">–{fromMin(toMin(l.start) + l.duration)}</span></div>
+            <div className="min-w-0 flex-1">
+              <Link href={"/app/group?id=" + l.group_id + "&lesson=" + l.id} className={cn("font-bold hover:underline", cancelled && "line-through")}>{l.group}</Link>
+              <div className="truncate text-[13px] text-muted-foreground">{[l.course, l.teacher, l.room].filter(Boolean).join(" · ")}</div>
+              {l.clash && !cancelled && <div className="text-xs font-bold text-danger">{t("sched.clashShort")}</div>}
+              {l.moved && !cancelled && <div className="text-xs font-semibold text-info">{t("sched.moved")}</div>}
+              {cancelled && <div className="text-xs font-semibold text-muted-foreground">{t("sched.cancelled")}{l.note ? ": " + l.note : ""}</div>}
+            </div>
+            <div className="flex items-center gap-2">
+              {!cancelled && l.enrolled > 0 && (
+                <Link href={"/app/group?id=" + l.group_id + "&lesson=" + l.id} className={cn("tap h-9 rounded-[10px] px-3 text-[13px] leading-9 font-bold", done ? "bg-muted text-muted-foreground" : "bg-ink text-surface")}>
+                  {done ? t("att.done", { a: l.marked, b: l.enrolled }) : t("att.mark")}
+                </Link>
+              )}
+              {editable && <LessonActions lesson={{ id: l.id, date: l.date, start: l.start, roomId: l.room_id, status: l.status }} rooms={rooms} />}
+            </div>
+          </div>
+        );
+      })}
+    </Card>
+  );
+}
+
+function RoomsTimeline({ lessons, rooms, t }: { lessons: LessonRow[]; rooms: { id: string; name: string }[]; t: (k: Key) => string }) {
+  const start = 8 * 60, end = 21 * 60, span = end - start;
+  if (rooms.length === 0) return <Card><Empty title={t("groups.noRooms")} /></Card>;
+  return (
+    <Card className="overflow-x-auto p-4">
+      <div className="min-w-[760px]">
+        <div className="ml-28 flex justify-between pb-2 text-[11px] font-semibold text-muted-foreground">
+          {Array.from({ length: 14 }, (_, i) => <span key={i} className="num w-0">{String(8 + i).padStart(2, "0")}</span>)}
+        </div>
+        <div className="grid gap-2">
+          {rooms.map((r) => {
+            const list = lessons.filter((l) => l.room_id === r.id && l.status === "scheduled");
+            const busy = list.reduce((s, l) => s + l.duration, 0);
+            return (
+              <div key={r.id} className="flex items-center gap-3">
+                <div className="w-25 shrink-0 truncate text-sm font-bold">{r.name}<div className="num text-[11px] font-medium text-muted-foreground">{Math.round((busy / span) * 100)}%</div></div>
+                <div className="relative h-11 flex-1 rounded-xl bg-muted">
+                  {list.map((l) => {
+                    const left = ((toMin(l.start) - start) / span) * 100;
+                    const width = (l.duration / span) * 100;
+                    return (
+                      <Link key={l.id} href={"/app/group?id=" + l.group_id + "&lesson=" + l.id} title={l.group + " " + l.start} className={cn("absolute top-1 bottom-1 truncate rounded-lg px-2 text-[11px] leading-9 font-bold text-surface", l.clash ? "bg-danger" : "bg-ink")} style={{ left: left + "%", width: width + "%" }}>
+                        {l.start} {l.group}
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </Card>
+  );
+}
