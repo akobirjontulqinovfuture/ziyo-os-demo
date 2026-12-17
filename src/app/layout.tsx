@@ -10,7 +10,7 @@ const manrope = Manrope({ variable: "--font-manrope", subsets: ["latin", "cyrill
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://akobirjontulqinovfuture.github.io/ziyo-os-demo/"),
-  title: { default: "ZIYO OS — O‘quv markazingiz. Hammasi nazoratda. (demo)", template: "%s · ZIYO OS" },
+  title: { default: "ZIYO OS — O‘quv markazingiz. Hammasi nazoratda.", template: "%s · ZIYO OS" },
   description: "O‘quvchilar, to‘lovlar, darslar va jamoangiz yagona tizimda. Keraksiz murakkabliklarsiz.",
 };
 

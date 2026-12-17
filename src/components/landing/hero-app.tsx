@@ -19,9 +19,9 @@ const NAV: { icon: typeof Home; k: Key }[] = [
   { icon: Wallet, k: "nav.finance" }, { icon: KanbanSquare, k: "nav.leads" }, { icon: Users, k: "nav.team" }, { icon: Settings, k: "nav.settings" },
 ];
 const LESSONS = [
-  { time: "14:00", name: "Kids English", n: "8/8", done: true },
-  { time: "15:30", name: "IELTS 2", n: "0/12", done: false },
-  { time: "17:00", name: "Matematika 9", n: "—", done: false },
+  { time: "14:00", name: "Westminster 4 (PMT)", n: "16/16", done: true },
+  { time: "15:40", name: "Westminster 5", n: "0/9", done: false },
+  { time: "17:20", name: "Westminster 6 (PMT)", n: "—", done: false },
 ];
 
 export function HeroApp() {
@@ -168,7 +168,7 @@ export function HeroApp() {
           </div>
         </div>
       </div>
-      {/* Demo cursor */}
+      {/* Self-playing cursor */}
       <span aria-hidden className={cn("pointer-events-none absolute top-0 left-0 z-10 transition-[transform,opacity] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]", cursor.on ? "opacity-100" : "opacity-0")}
         style={{ transform: "translate(" + cursor.x + "px," + cursor.y + "px)" }}>
         <span className={cn("absolute -top-3 -left-3 size-6 rounded-full bg-brand/40 transition-transform duration-200", cursor.press ? "scale-150 opacity-100" : "scale-0 opacity-0")} />

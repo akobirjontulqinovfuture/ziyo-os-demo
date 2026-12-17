@@ -4,6 +4,6 @@ import { AsyncPage, PageSkeleton } from "@/demo/async-page";
 import Impl from "./impl";
 
 export default function Page() {
-  useEffect(() => { document.title = "Mijozlar" + " · ZIYO OS demo"; }, []);
+  useEffect(() => { document.title = "Mijozlar" + " · ZIYO OS"; }, []);
   return <Suspense fallback={<PageSkeleton />}><AsyncPage page={Impl as never} /></Suspense>;
 }

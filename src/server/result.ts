@@ -1,5 +1,6 @@
 import { ZodError } from "zod";
-import { pgErrorCode } from "@/lib/db";
+import { flushDb, pgErrorCode } from "@/lib/db";
+import { notifyChange } from "@/demo/live";
 import { Forbidden } from "./context";
 
 export type Result<T = undefined> = { ok: true; data: T } | { ok: false; error: string; fields?: Record<string, string> };
@@ -28,7 +29,11 @@ export function toResult(e: unknown): Result<never> {
 
 export async function guard<T>(fn: () => Promise<T>): Promise<Result<T>> {
   try {
-    return ok(await fn());
+    const data = await fn();
+    // Browser database: make the write durable before the UI says "done", so a reload right after keeps it.
+    await flushDb();
+    notifyChange();
+    return ok(data);
   } catch (e) {
     if (e && typeof e === "object" && "digest" in e && String((e as { digest: unknown }).digest).startsWith("NEXT_REDIRECT")) throw e;
     return toResult(e);

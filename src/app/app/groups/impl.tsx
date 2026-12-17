@@ -97,16 +97,16 @@ export default async function GroupsPage({ searchParams }: { searchParams: Promi
             {data.groups.map((g) => {
               const free = g.capacity - g.enrolled;
               return (
-                <Link key={g.id} href={"/app/group?id=" + g.id} className="tap lift group rounded-[20px] border border-black/[0.06] bg-surface p-4 shadow-soft hover:border-brand/30 dark:border-white/[0.06]">
+                <Link key={g.id} href={"/app/group?id=" + g.id} className="tap lift group min-w-0 rounded-[20px] border border-black/[0.06] bg-surface p-4 shadow-soft hover:border-brand/30 dark:border-white/[0.06]">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-3">
                       <span className={cn("grid size-10 shrink-0 place-items-center rounded-[12px] text-[15px] font-extrabold transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105", COURSE_TONE[Math.abs([...g.course].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7)) % COURSE_TONE.length])}>{g.name.slice(0, 1)}</span>
                       <div className="min-w-0">
-                      <div className="truncate text-[16px] font-extrabold tracking-[-0.01em]">{g.name}</div>
+                      <div className="line-clamp-2 text-[16px] leading-snug font-extrabold tracking-[-0.01em] text-balance">{g.name.replace(" — ", "\u00a0— ")}</div>
                       <div className="truncate text-[13px] text-muted-foreground">{g.course}</div>
                       </div>
                     </div>
-                    <Money value={g.price} className="text-[13px] font-bold" />
+                    <Money value={g.price} className="shrink-0 text-[13px] font-bold whitespace-nowrap" />
                   </div>
                   <div className="mt-3 flex flex-wrap gap-1">
                     {[1, 2, 3, 4, 5, 6, 7].map((d) => (

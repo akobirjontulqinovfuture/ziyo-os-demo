@@ -19,7 +19,7 @@ type MemberRow = { org_id: string; name: string; is_demo: boolean; onboarding_st
 
 export async function getUser() {
   const { userId } = await getDb();
-  return { id: userId, email: "demo@ziyo.local" };
+  return { id: userId, email: "direktor@ziyo.test" };
 }
 
 export async function getContext(): Promise<Ctx> {
@@ -36,7 +36,7 @@ export async function getContext(): Promise<Ctx> {
   const m = rows[0];
   return {
     userId,
-    email: "demo@ziyo.local",
+    email: "direktor@ziyo.test",
     fullName: m.full_name,
     org: { id: m.org_id, name: m.name, isDemo: m.is_demo, onboardingStep: m.onboarding_step },
     orgs: rows.map((r) => ({ id: r.org_id, name: r.name })),

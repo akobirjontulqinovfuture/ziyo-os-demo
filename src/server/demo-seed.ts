@@ -14,11 +14,29 @@ export function isoDow(iso: string) { const d = new Date(iso + "T00:00:00Z").get
 function monthStart(iso: string) { return iso.slice(0, 8) + "01"; }
 function addMonths(iso: string, n: number) { const d = new Date(iso + "T00:00:00Z"); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 10); }
 function rng(seed: number) { return () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-const ts = (date: string, hhmm: string) => date + "T" + hhmm + ":00+05:00";
+/** Tashkent wall-clock timestamp, never later than five minutes ago (a seeded record must not sit in the future). */
+const ts = (date: string, hhmm: string) => {
+  const v = date + "T" + hhmm + ":00+05:00";
+  const cap = Date.now() - 5 * 60_000;
+  return Date.parse(v) > cap ? new Date(cap).toISOString() : v;
+};
 
-const FIRST_M = ["Abdulloh", "Jahongir", "Sardor", "Bekzod", "Ozodbek", "Javohir", "Doniyor", "Shohruh", "Asadbek", "Islom", "Muhammadali", "Behruz", "Firdavs", "Diyorbek", "Ulug‘bek", "Otabek", "Samandar", "Azizbek", "Temur", "Mirjalol", "Akmal", "Jamshid", "Sanjar", "Nodirbek", "Ibrohim", "Xurshid", "Bobur", "Alisher", "Elyor", "Komil"];
-const FIRST_F = ["Madina", "Sevara", "Dilnoza", "Zarina", "Mohinur", "Shahzoda", "Nilufar", "Malika", "Sabina", "Gulnoza", "Kamola", "Mubina", "Rayhona", "Farangiz", "Iroda", "Nigora", "Laylo", "Durdona", "Munisa", "Oydin", "Shaxnoza", "Charos", "Feruza", "Robiya", "Hilola", "Maftuna", "Yulduz", "Ziyoda", "Sitora", "Barno"];
-const LAST = ["Karimov", "Rahimov", "Toshmatov", "Yusupov", "Ergashev", "Abdullayev", "Xolmatov", "Nazarov", "Saidov", "Qodirov", "Mirzayev", "Sobirov", "Ismoilov", "Raximov", "Tursunov", "Normatov", "Aliyev", "Hasanov", "Jo‘rayev", "Usmonov", "Bakirov", "Murodov", "Sultonov", "Rustamov"];
+/** Real rosters (Westminster and Mirzo Ulug‘bek groups), names exactly as the centre wrote them. */
+const ROSTER: { key: string; name: string; students: string[] }[] = [
+  { key: "w1", name: "Westminster — 1-guruh", students: ["Ravshanova E’zoza", "Rustamov Miralixon", "Aliqulova Samira", "Sa’dullayev Javohir", "Farhodov Karimbek", "Nurqulov Davlat", "Akbarov Afzalbek", "Olimjonov Humoyun", "Ortikov Amirbek", "Asqaraliyev Nurmuhammad", "Hamzayev Saidakmal", "Ashurov Fozilbek", "To‘lqinova Odinaxon", "Narzullayev Humoyun", "Mustafoqulova Mahliyo", "Inoqov Diyorbek", "Abdurazzoqova Fotima", "Kamoliddinov Mustafo", "Solikova Afruza"] },
+  { key: "w2", name: "Westminster — 2-guruh", students: ["Shavkatova Gulasal", "Abdurazzoqova Zuhra", "Zokirova Farzona", "Shuhratov Muslimbek", "To‘ramurodov Zuxriddin", "Bahromov Javohir", "Farxodov Islom", "Rajabova Afruza", "Begimjonova Mohlaroyim", "Mahmudova Sevara", "Soipov Rasul", "Muhiddinov Muhammadrizo", "Yolkinov Temurmalik", "Ziyodullayev Abdulazizbek", "Jovliddinov Davlatbek", "Ergashev Azizbek", "Karshiyeva Malika", "Hamidullayev Amirbek", "Normamatov Firdavs", "Shavkatov Sarvar", "Tursunov Azimjon", "Shuxratov Temurbek", "Kamolova Kumush", "Rizoqulov Bobur"] },
+  { key: "w3", name: "Westminster — 3-guruh", students: ["Muhiddinov Sunnatbek", "Moyliyeva Kumush", "Abdulhaqov Bunyodbek", "A'zamov Otabek", "Sunnatov Abdumalik", "Jo‘rayev Jonibek", "Erkinov Shahriyor", "Mo‘minov Shohnur", "Nurqulov Ja’far", "Majidova Soliha", "Djumaboyev Arslon", "Ahadullayeva Fazilat", "Dilshodova Shaxzoda", "Pirmamatova Asila", "Eshpo‘latov Sunnat", "Rizoqulov Akbar", "Turdiniyozov Jahongir", "Sobirova Mastura", "Bozorova Dilso‘z", "Bo‘ronov Bahodir", "Abdiyev Shamshod", "Ibragimova Ziynatbonu", "To‘lqinova Farzona"] },
+  { key: "w4", name: "Westminster — 4-guruh (PMT)", students: ["Ahadjonova Nasiba", "Xo‘jamberdiyeva Dilnura", "Shokirova Charos", "Choriyorova Zarina", "A'zamov Arslonbek", "Shavkatova Malika", "Xonimov Elshod", "Shuhratova Orasta", "Mamatova Roziya", "Karimova Diyora", "Ismoilov Temur", "Saidov Bekzod", "O‘ktamov Jahongir", "Sheraliyev Zuhriddin", "Ablayorova Malika", "O‘ktamov Islom"] },
+  { key: "w5", name: "Westminster — 5-guruh", students: ["Habibullayeva Afruza", "Qalandarov Islombek", "G‘afforov Sardorbek", "Ne’matova Anisa", "Salimboyeva Madinabonu", "Xurramova Shahrizoda", "Rahimberdiyev Abdulhamid", "Toshboyev Davlatbek", "Baxtiyorova Durdona"] },
+  { key: "w6", name: "Westminster — 6-guruh (PMT)", students: ["Panjiyeva Shirina", "Abdullayev Alisher", "Shamsiddinova Dilnura", "Musayev Sirojiddin", "Xudoyshukurova Aziza", "Nodirov Sardor", "Ixtiyorova Zebo", "Jumayev Ulug‘bek", "Bobonazarova Zarina", "Jamolova Lola", "Pirmamatov Abdulaziz", "Abdinazarov Akbarshoh", "Normurodov Alimardon", "Zayniddinov Islombek", "Abdusalomova Saodat", "Hasanov Farrux", "To‘xtamurodov Murodbek"] },
+  { key: "w7", name: "Westminster — 7-guruh", students: ["Sanoqulova Sabrina", "Xikmatullayeva Ruxshona", "To‘rayeva Sevinch", "Mustafoyeva Dilarabonu", "Narzullayev Akrom", "Qosimov Mirjalol", "Murodullayeva Parvinoz", "Igoreva Sabina", "Eshqobilova Mushtariy", "Ixtiyorova Xafizabonu", "Qo‘ziboyeva Iroda", "Naimov Sardor", "Feruzova Asilzoda", "Abdijabborov Akobir"] },
+  { key: "mu1", name: "Mirzo Ulug‘bek — 1-guruh", students: ["Norpo‘latova Oqila", "Rajabaliyeva Mubina", "Maxmudov Ulug‘bek", "Po‘latov Ravshan", "Berdimurodov Asadbek", "To‘ychiyev Dilxushbek", "Inoyatullayev Bobur"] },
+  { key: "mu2", name: "Mirzo Ulug‘bek — 2-guruh", students: ["Abdumurodov Asilbek", "Erkayeva Shirina", "Bobonazarova Shahina", "Xoliyorova Dilnoza", "Olimov Shahriyor", "Xojimurodova Samira", "Anvarova Asila", "Axrolov Behruz", "Mustafoyeva Mohinabonu", "Boymamatova Asila", "Bo‘ronov Muhammadali", "Ravshanova Aziza", "Abduhamidov Alisher", "Abdulhafizova Mehribonbonu", "Taymasova Odina", "O‘ktamova Soliha", "Komilov Aminjon", "Xolmanova Shirina", "Chorimurodov Fazliddin"] },
+  { key: "mu3", name: "Mirzo Ulug‘bek — 3-guruh", students: ["Rajabov Muhammadjon", "Faxriddinov In’omjon", "Ortikov Olmosbek", "Kamolov Sardor", "Po‘latov Mironshoh", "Saidaliyev Abdulaziz", "Ergashev Akobir", "Isayeva Iymona", "Muzaffarov Boboxon"] },
+  { key: "mu4", name: "Mirzo Ulug‘bek — 4-guruh", students: ["Abdumurodova E'zoza", "Ro‘ziyeva Nozima", "Pardayev Oybekjon", "Ahmadjonov Sardor", "Axrorova Sevinch", "O‘ktamov Shohjahon", "Majidov Asadbek", "Boymanova Zarina", "Ahmadova Shaxrizoda", "To‘rayev Ulug‘bek", "Ahmedov Alizod", "Voitov Lutfullo", "Anvarov Amirbek", "Yo‘ldosheva Bahora", "Zayniddinova Nilufar", "Ergasheva Laylo"] },
+];
+
+
 const PARENT_M = ["Anvar", "Baxtiyor", "Rustam", "Shavkat", "Farxod", "Ilhom", "Murod", "Zafar", "Odil", "Sherzod", "Bahodir", "Ravshan"];
 const PARENT_F = ["Gulchehra", "Dilfuza", "Nodira", "Mavluda", "Zulfiya", "Shoira", "Muqaddas", "Feruza", "Saodat", "Lola"];
 
@@ -29,6 +47,8 @@ function phone(r: () => number) {
   return "+998" + ops[Math.floor(r() * ops.length)] + n;
 }
 const fem = (last: string) => (last.endsWith("ov") || last.endsWith("ev") ? last + "a" : last);
+/** "Ravshanova" -> "Ravshanov": the family surname in its male form, used for the parent and to spot siblings. */
+const familyName = (surname: string) => (/(ov|ev|yev)a$/.test(surname) ? surname.slice(0, -1) : surname);
 
 /** Deletes every demo organization and all its rows, in an order that satisfies restrictive FKs. */
 export async function resetDemo(q: SeedQ) {
@@ -57,32 +77,30 @@ export async function seedDemo(q: SeedQ, userId: string): Promise<string> {
   const [{ id: branch }] = await q<{ id: string }>("select id from branches where org_id = $1 limit 1", [org]);
 
   const courses: Record<string, { id: string; price: number }> = {};
-  for (const [key, name, price] of [["ielts", "IELTS", 650_000], ["eng", "Ingliz tili", 450_000], ["math", "Matematika", 400_000], ["py", "Python dasturlash", 550_000], ["rus", "Rus tili", 380_000]] as const) {
+  for (const [key, name, price] of [["eng", "Ingliz tili", 450_000]] as const) {
     const [c] = await q<{ id: string }>("insert into courses (org_id, name, price) values ($1, $2, $3) returning id", [org, name, price]);
     courses[key] = { id: c.id, price };
   }
   const teachers: Record<string, string> = {};
-  for (const [key, name, type, value] of [["aziza", "Aziza Karimova", "percent", 40], ["jasur", "Jasur Rahimov", "fixed", 4_500_000], ["dilnoza", "Dilnoza Ergasheva", "per_lesson", 60_000], ["sardor", "Sardor Yo‘ldoshev", "percent", 45], ["malika", "Malika Xolmatova", "fixed", 3_000_000], ["jurabek", "Jurabek Xushvaqtov", "percent", 40]] as const) {
-    const [t] = await q<{ id: string }>("insert into teachers (org_id, branch_id, full_name, phone, salary_type, salary_value) values ($1, $2, $3, $4, $5, $6) returning id", [org, branch, name, phone(r), type, value]);
+  for (const [key, name, type, value] of [["jurabek", "Jurabek Xushvaqtov", "percent", 40]] as const) {
+    const [t] = await q<{ id: string }>("insert into teachers (org_id, branch_id, full_name, phone, salary_type, salary_value) values ($1, $2, $3, $4, $5, $6) returning id", [org, branch, name, "+998932232520", type, value]);
     teachers[key] = t.id;
   }
   const rooms: Record<string, string> = {};
-  for (const [key, name, cap] of [["r1", "1-xona", 12], ["r2", "2-xona", 14], ["r3", "3-xona", 16], ["lab", "Kompyuter xonasi", 10]] as const) {
+  for (const [key, name, cap] of [["r1", "1-xona", 26], ["r2", "2-xona", 26], ["r3", "3-xona", 20]] as const) {
     const [x] = await q<{ id: string }>("insert into rooms (org_id, branch_id, name, capacity) values ($1, $2, $3, $4) returning id", [org, branch, name, cap]);
     rooms[key] = x.id;
   }
+  // One teacher, eleven groups: Mon/Wed/Fri and Tue/Thu/Sat, 90-minute lessons with breaks, never overlapping.
   const odd = [1, 3, 5], even = [2, 4, 6];
-  const groupDefs = [
-    { key: "ielts1", name: "IELTS 1", course: "ielts", teacher: "aziza", room: "r1", days: odd, time: "09:00", dur: 90, cap: 12, size: 11, start: addMonths(today, -3) },
-    { key: "ielts2", name: "IELTS 2", course: "ielts", teacher: "aziza", room: "r1", days: even, time: "14:00", dur: 90, cap: 12, size: 9, start: addMonths(today, -2) },
-    { key: "beg", name: "Beginner A1", course: "eng", teacher: "jasur", room: "r2", days: odd, time: "15:00", dur: 90, cap: 14, size: 12, start: addMonths(today, -3) },
-    { key: "kids", name: "Kids English", course: "eng", teacher: "jasur", room: "r2", days: even, time: "10:00", dur: 60, cap: 10, size: 8, start: addMonths(today, -2) },
-    { key: "math", name: "Matematika 9-sinf", course: "math", teacher: "dilnoza", room: "r3", days: even, time: "16:00", dur: 90, cap: 15, size: 13, start: addMonths(today, -3) },
-    { key: "py", name: "Python asoslari", course: "py", teacher: "sardor", room: "lab", days: odd, time: "17:00", dur: 120, cap: 10, size: 7, start: addMonths(today, -1) },
-    { key: "rus", name: "Rus tili", course: "rus", teacher: "malika", room: "r3", days: odd, time: "11:00", dur: 90, cap: 12, size: 6, start: addMonths(today, -2) },
-    { key: "engb1", name: "English B1", course: "eng", teacher: "jurabek", room: "r2", days: odd, time: "12:30", dur: 90, cap: 14, size: 10, start: addMonths(today, -2) },
-    { key: "speak", name: "Speaking Club", course: "eng", teacher: "jurabek", room: "r1", days: even, time: "17:00", dur: 60, cap: 12, size: 8, start: addMonths(today, -1) },
+  const SLOTS: [number[], string, string][] = [
+    [odd, "08:30", "r1"], [odd, "10:10", "r2"], [odd, "11:50", "r1"], [odd, "14:00", "r3"], [odd, "15:40", "r1"], [odd, "17:20", "r2"],
+    [even, "08:30", "r1"], [even, "10:10", "r2"], [even, "14:00", "r1"], [even, "15:40", "r3"], [even, "17:20", "r2"],
   ];
+  const groupDefs = ROSTER.map((g, i) => ({
+    key: g.key, name: g.name, roster: g.students, course: "eng", teacher: "jurabek", room: SLOTS[i][2], days: SLOTS[i][0], time: SLOTS[i][1], dur: 90,
+    cap: g.students.length <= 14 ? 16 : 26, size: g.students.length, start: addMonths(today, i < 7 ? -3 : -2),
+  }));
   const groups: Record<string, { id: string; def: (typeof groupDefs)[number] }> = {};
   for (const g of groupDefs) {
     const [row] = await q<{ id: string }>(
@@ -101,40 +119,29 @@ export async function seedDemo(q: SeedQ, userId: string): Promise<string> {
   // Students, parents, enrolments.
   type S = { id: string; parent: string; groups: string[]; start: string; discount: number; payer: "good" | "partial" | "late" | "risk" };
   const students: S[] = [];
-  const usedNames = new Set<string>();
-  const extra = ["ielts2", "math", "py", "rus", "kids", "beg"]; // second-group students
-  let idx = 0;
+  const families = new Map<string, string>(); // family surname -> parent id (siblings share a parent)
   for (const g of groupDefs) {
-    for (let i = 0; i < g.size; i++) {
-      idx++;
-      if (i === g.size - 1 && extra.length && g.key !== "py") {
-        // reuse an earlier student for a second group
-        const other = students[Math.floor(r() * students.length)];
-        if (other && !other.groups.includes(g.key)) { other.groups.push(g.key); continue; }
-      }
-      const female = r() < 0.5;
-      let first: string, last: string, full: string;
-      do { first = female ? pick(FIRST_F) : pick(FIRST_M); last = pick(LAST); full = first + " " + (female ? fem(last) : last); } while (usedNames.has(full));
-      usedNames.add(full);
-      const momOrDad = r() < 0.55;
-      const sibling = idx % 17 === 0 && students.length > 3 ? students[students.length - 2] : null;
-      let parentId: string;
-      if (sibling) parentId = sibling.parent;
-      else {
-        const pName = momOrDad ? pick(PARENT_F) + " " + fem(last) : pick(PARENT_M) + " " + last;
+    for (const full of g.roster) {
+      const surname = full.split(" ")[0];
+      const fam = familyName(surname);
+      let parentId = families.get(fam);
+      if (!parentId) {
+        const pName = r() < 0.55 ? pick(PARENT_M) + " " + fam : pick(PARENT_F) + " " + fem(fam);
         const [p] = await q<{ id: string }>("insert into parents (org_id, full_name, phone) values ($1, $2, $3) on conflict (org_id, phone) do update set full_name = excluded.full_name returning id", [org, pName, phone(r)]);
         parentId = p.id;
+        families.set(fam, parentId);
       }
-      const startOffset = Math.floor(r() * 20);
-      const start = addDays(g.start, r() < 0.7 ? 0 : startOffset + 7);
+      const late = r() < 0.15;
+      const start = addDays(g.start, late ? 7 + Math.floor(r() * 25) : 0);
       const roll = r();
-      const payer: S["payer"] = roll < 0.72 ? "good" : roll < 0.84 ? "partial" : roll < 0.95 ? "late" : "risk";
-      const discount = r() < 0.1 ? pick([10, 15, 20]) : 0;
+      const payer: S["payer"] = roll < 0.87 ? "good" : roll < 0.93 ? "partial" : roll < 0.98 ? "late" : "risk";
+      const discount = r() < 0.08 ? pick([10, 15, 20]) : 0;
       const [s] = await q<{ id: string }>(
         "insert into students (org_id, branch_id, parent_id, full_name, phone, source, created_at) values ($1, $2, $3, $4, $5, $6, $7) returning id",
         [org, branch, parentId, full, r() < 0.8 ? phone(r) : null, pick(["instagram", "telegram", "friend", "friend", "banner", "walkin"]), ts(addDays(start, -2), "12:00")],
       );
-      students.push({ id: s.id, parent: parentId, groups: [g.key], start: start > today ? today : start, discount, payer });
+      const yesterday = addDays(today, -1);
+      students.push({ id: s.id, parent: parentId, groups: [g.key], start: start > yesterday ? yesterday : start, discount, payer });
     }
   }
   const risky = students.filter((s) => s.payer === "risk").slice(0, 3);
@@ -201,7 +208,7 @@ export async function seedDemo(q: SeedQ, userId: string): Promise<string> {
   const groupByKey = Object.fromEntries(Object.entries(groups).map(([k, v]) => [v.id, k]));
   const yesterdayLessons = lessons.filter((l) => l.date === addDays(today, -1) || l.date === addDays(today, -2));
   const skip = new Set<string>();
-  const unmarked = yesterdayLessons.find((l) => groupByKey[l.group_id] === "py") ?? yesterdayLessons[0];
+  const unmarked = yesterdayLessons.find((l) => groupByKey[l.group_id] === "mu3") ?? yesterdayLessons[0];
   if (unmarked) skip.add(unmarked.id);
   const rows: { lesson: string; student: string; status: string; grade: number | null; comment: string | null; at: string }[] = [];
   for (const l of lessons) {
@@ -231,34 +238,34 @@ export async function seedDemo(q: SeedQ, userId: string): Promise<string> {
     );
   }
 
-  // A schedule clash next week: Kids English moved into room 1 while IELTS 2 is there.
+  // A schedule clash next week: one Mirzo Ulug‘bek 4 lesson was moved onto Westminster 4's slot (same teacher, same room).
   const [clash] = await q<{ id: string }>(
-    "select l.id from lessons l join groups g on g.id = l.group_id where g.id = $1 and l.date > $2 order by l.date offset 2 limit 1",
-    [groups.kids.id, today],
+    "select l.id from lessons l where l.group_id = $1 and l.date > $2 order by l.date offset 2 limit 1",
+    [groups.mu4.id, today],
   );
   if (clash) {
-    const [ielts2] = await q<{ date: string }>("select to_char(date, 'YYYY-MM-DD') as date from lessons where group_id = $1 and date > $2 order by date offset 1 limit 1", [groups.ielts2.id, today]);
-    if (ielts2) await q("update lessons set date = $2, start_time = '14:30', room_id = $3, note = 'Ota-onalar so‘rovi bilan ko‘chirildi' where id = $1", [clash.id, ielts2.date, rooms.r1]);
+    const [w4] = await q<{ date: string }>("select to_char(date, 'YYYY-MM-DD') as date from lessons where group_id = $1 and date > $2 order by date offset 1 limit 1", [groups.w4.id, today]);
+    if (w4) await q("update lessons set date = $2, start_time = '14:30', room_id = $3, note = 'Ota-onalar so‘rovi bilan ko‘chirildi' where id = $1", [clash.id, w4.date, rooms.r3]);
   }
   // One cancelled lesson (holiday-style) in the past week.
-  await q("update lessons set status = 'cancelled', note = 'Ustoz kasal' where id = (select id from lessons where group_id = $1 and date < $2 and not exists (select 1 from attendance a where a.lesson_id = lessons.id) order by date desc limit 1)", [groups.rus.id, addDays(today, -7)]);
+  await q("update lessons set status = 'cancelled', note = 'Ustoz seminarda' where id = (select id from lessons where group_id = $1 and date < $2 and not exists (select 1 from attendance a where a.lesson_id = lessons.id) order by date desc limit 1)", [groups.mu1.id, addDays(today, -7)]);
 
   // Leads pipeline.
   const leadDefs: [string, string, string, string, number, number | null, string | null][] = [
     // name, course, source, stage, created days ago, next contact (days from now), lost reason
-    ["Asilbek Normatov", "math", "instagram", "new", 2, null, null],
-    ["Sabrina Aliyeva", "py", "telegram", "new", 3, null, null],
-    ["Mirzo Hasanov", "ielts", "instagram", "new", 0, null, null],
+    ["Asilbek Normatov", "eng", "instagram", "new", 2, null, null],
+    ["Sabrina Aliyeva", "eng", "telegram", "new", 3, null, null],
+    ["Mirzo Hasanov", "eng", "instagram", "new", 0, null, null],
     ["Komila Usmonova", "eng", "friend", "new", 0, 0.1, null],
-    ["Javlon Saidov", "math", "banner", "contacted", 4, -0.2, null],
-    ["Nozima Rustamova", "py", "instagram", "contacted", 5, 1, null],
-    ["Ilyos Bakirov", "rus", "walkin", "contacted", 6, 2, null],
-    ["Shoxista Murodova", "ielts", "telegram", "contacted", 2, 0.3, null],
-    ["Davron Sultonov", "math", "friend", "trial", 7, 1, null],
+    ["Javlon Saidov", "eng", "banner", "contacted", 4, -0.2, null],
+    ["Nozima Rustamova", "eng", "instagram", "contacted", 5, 1, null],
+    ["Ilyos Bakirov", "eng", "walkin", "contacted", 6, 2, null],
+    ["Shoxista Murodova", "eng", "telegram", "contacted", 2, 0.3, null],
+    ["Davron Sultonov", "eng", "friend", "trial", 7, 1, null],
     ["Lobar Tursunova", "eng", "instagram", "trial", 6, 3, null],
-    ["Umid Qodirov", "py", "telegram", "trial", 8, 2, null],
+    ["Umid Qodirov", "eng", "telegram", "trial", 8, 2, null],
     ["Muxlisa Ismoilova", "eng", "friend", "lost", 20, null, "Narx qimmatlik qildi"],
-    ["Aziz Jo‘rayev", "ielts", "banner", "lost", 25, null, "Vaqti to‘g‘ri kelmadi"],
+    ["Aziz Jo‘rayev", "eng", "banner", "lost", 25, null, "Vaqti to‘g‘ri kelmadi"],
   ];
   let pos = 0;
   for (const [name, course, source, stage, ago, next, lost] of leadDefs) {
@@ -290,10 +297,11 @@ export async function seedDemo(q: SeedQ, userId: string): Promise<string> {
     }
   }
   const prev = monthStart(addMonths(today, -1));
-  const payroll: [string, number][] = [["aziza", 3_900_000], ["jasur", 4_500_000], ["dilnoza", 3_120_000], ["sardor", 1_700_000], ["malika", 3_000_000]];
+  const [{ sum: prevRevenue }] = await q<{ sum: number }>("select coalesce(sum(amount), 0)::bigint as sum from payments where org_id = $1 and status = 'ok' and paid_at >= $2::date and paid_at < $3::date", [org, prev, addMonths(prev, 1)]);
+  const payroll: [string, number][] = [["jurabek", Math.round((Number(prevRevenue) * 0.4) / 1000) * 1000]];
   for (const [t, amount] of payroll) {
     const [e] = await q<{ id: string }>("insert into expenses (org_id, branch_id, category, amount, spent_on, note, created_by) values ($1,$2,'salary',$3,$4,$5,$6) returning id", [org, branch, amount, addMonths(prev, 1).slice(0, 8) + "02", "Ish haqi: " + prev.slice(0, 7), userId]);
-    await q("insert into payroll (org_id, teacher_id, period, amount, basis, paid_at, expense_id) values ($1,$2,$3,$4,$5,$6,$7)", [org, teachers[t], prev, amount, JSON.stringify({ note: "demo" }), ts(addMonths(prev, 1).slice(0, 8) + "02", "12:00"), e.id]);
+    await q("insert into payroll (org_id, teacher_id, period, amount, basis, paid_at, expense_id) values ($1,$2,$3,$4,$5,$6,$7)", [org, teachers[t], prev, amount, JSON.stringify({ note: "Tushumdan 40%" }), ts(addMonths(prev, 1).slice(0, 8) + "02", "12:00"), e.id]);
   }
 
   // Two welcome drafts waiting for confirmation.

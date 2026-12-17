@@ -109,7 +109,7 @@ function Shell({ nav, quick, perms, user, org, orgs, children }: Props) {
 
       <div className="min-w-0 lg:my-2 lg:mr-2 lg:min-h-[calc(100dvh-16px)] lg:rounded-[28px] lg:bg-background lg:shadow-[0_1px_2px_rgb(17_24_39/0.04),0_20px_50px_-30px_rgb(17_24_39/0.25)] lg:ring-1 lg:ring-border">
         {org.isDemo && (
-          <div className="border-b bg-warn-soft px-4 py-2 text-center text-[13px] font-semibold text-warn lg:rounded-t-[28px]">{t("demo.banner")}</div>
+          <div className="flex items-center justify-center gap-2 border-b px-4 py-1.5 text-center text-[12px] font-semibold text-muted-foreground lg:rounded-t-[28px]"><span className="size-1.5 shrink-0 animate-pulse rounded-full bg-brand" aria-hidden />{t("demo.banner")}</div>
         )}
         {/* Top bar */}
         <header className="sticky top-0 z-30 bg-background/85 backdrop-blur-md supports-[backdrop-filter]:bg-background/70 lg:bg-transparent lg:backdrop-blur-none">

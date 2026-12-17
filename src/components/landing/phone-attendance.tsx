@@ -5,7 +5,7 @@ import { useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 
 type S = "present" | "absent" | "late" | "excused" | null;
-const NAMES = ["Madina Karimova", "Jahongir Rahimov", "Sevara Yusupova", "Bekzod Saidov", "Zarina Nazarova", "Otabek Qodirov", "Mohinur Aliyeva", "Asadbek Tursunov"];
+const NAMES = ["Habibullayeva Afruza", "Qalandarov Islombek", "G‘afforov Sardorbek", "Ne’matova Anisa", "Salimboyeva Madinabonu", "Xurramova Shahrizoda", "Rahimberdiyev Abdulhamid", "Toshboyev Davlatbek"];
 const OPTS = [
   { s: "present" as const, icon: Check, on: "bg-brand text-brand-foreground border-brand" },
   { s: "absent" as const, icon: X, on: "bg-danger text-white border-danger" },
@@ -25,7 +25,7 @@ export function PhoneAttendance() {
       <div className="overflow-hidden rounded-[34px] bg-background">
         <div className="flex justify-center pt-2"><span className="h-5 w-24 rounded-full bg-ink" /></div>
         <div className="px-4 pt-3 pb-2">
-          <p className="text-[11px] font-semibold text-muted-foreground">IELTS 2 · 14:00</p>
+          <p className="text-[11px] font-semibold text-muted-foreground">Westminster 5 · 15:40</p>
           <p className="font-heading text-lg font-extrabold">{t("att.title")}</p>
         </div>
         <div className="flex items-center gap-2 px-4 pb-2">

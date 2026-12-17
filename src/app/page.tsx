@@ -93,8 +93,8 @@ export default function Landing() {
             <div className="tilt"><HeroApp /></div>
             {/* Floating product moments around the preview (parallax, desktop only). */}
             <div className="pointer-events-none absolute inset-0 hidden lg:block" aria-hidden>
-              <div className="depth-3 absolute top-[18%] -left-14"><div className="chip chip-in" style={{ ["--d" as string]: 900 }}><span className="grid size-8 place-items-center rounded-[10px] bg-brand text-brand-foreground"><Wallet className="size-4" /></span><span>{t("land.chip.pay")}<span className="num block text-[12px] font-extrabold text-brand-ink">+650 000 so‘m</span></span></div></div>
-              <div className="depth-2 absolute top-[46%] -right-16"><div className="chip chip-in" style={{ ["--d" as string]: 1200 }}><span className="grid size-8 place-items-center rounded-[10px] bg-ink text-surface"><ClipboardCheck className="size-4" /></span><span>{t("land.chip.att")}<span className="num block text-[12px] font-extrabold text-muted-foreground">IELTS 2 · 9 / 9</span></span></div></div>
+              <div className="depth-3 absolute top-[18%] -left-14"><div className="chip chip-in" style={{ ["--d" as string]: 900 }}><span className="grid size-8 place-items-center rounded-[10px] bg-brand text-brand-foreground"><Wallet className="size-4" /></span><span>{t("land.chip.pay")}<span className="num block text-[12px] font-extrabold text-brand-ink">+450 000 so‘m</span></span></div></div>
+              <div className="depth-2 absolute top-[46%] -right-16"><div className="chip chip-in" style={{ ["--d" as string]: 1200 }}><span className="grid size-8 place-items-center rounded-[10px] bg-ink text-surface"><ClipboardCheck className="size-4" /></span><span>{t("land.chip.att")}<span className="num block text-[12px] font-extrabold text-muted-foreground">Westminster 5 · 9 / 9</span></span></div></div>
               <div className="depth-1 absolute bottom-[14%] -left-10"><div className="chip chip-in" style={{ ["--d" as string]: 1500 }}><span className="grid size-8 place-items-center rounded-[10px] bg-info-soft text-info"><BellRing className="size-4" /></span>{t("land.chip.parent")}</div></div>
             </div>
           </div>
@@ -166,8 +166,8 @@ export default function Landing() {
                   {["Du", "Se", "Ch", "Pa", "Ju"].map((d, i) => (
                     <div key={d} className="grid gap-1.5">
                       <span className="text-center text-muted-foreground">{d}</span>
-                      <span className={cn("h-9 rounded-xl px-2 py-1.5", i % 2 ? "bg-info-soft text-info" : "bg-brand-soft text-brand-ink")}>IELTS</span>
-                      <span className={cn("h-9 rounded-xl px-2 py-1.5", i === 2 ? "pulse-ring bg-danger-soft text-danger ring-2 ring-danger/40" : "bg-muted text-foreground/60")}>{i === 2 ? "!" : "Math"}</span>
+                      <span className={cn("h-9 rounded-xl px-2 py-1.5", i % 2 ? "bg-info-soft text-info" : "bg-brand-soft text-brand-ink")}>West.</span>
+                      <span className={cn("h-9 rounded-xl px-2 py-1.5", i === 2 ? "pulse-ring bg-danger-soft text-danger ring-2 ring-danger/40" : "bg-muted text-foreground/60")}>{i === 2 ? "!" : "M. U."}</span>
                     </div>
                   ))}
                 </div>
@@ -176,8 +176,8 @@ export default function Landing() {
               <Reveal as="article" className="lift spot group rounded-[28px] bg-warn-soft p-7">
                 <Feature icon={<Users />} title={k("land.f1")} text={k("land.f1d")} />
                 <div className="mt-7 flex items-center gap-3 rounded-2xl bg-surface p-3 shadow-soft">
-                  <span className="grid size-10 place-items-center rounded-full bg-ink text-sm font-bold text-surface">MK</span>
-                  <div className="min-w-0 flex-1"><p className="text-sm font-bold">Madina K.</p><p className="text-xs text-muted-foreground">IELTS 2 · 96%</p></div>
+                  <span className="grid size-10 place-items-center rounded-full bg-ink text-sm font-bold text-surface">ER</span>
+                  <div className="min-w-0 flex-1"><p className="text-sm font-bold">Ravshanova E’zoza</p><p className="text-xs text-muted-foreground">Westminster — 1-guruh · 96%</p></div>
                   <span className="rounded-full bg-brand-soft px-2.5 py-1 text-xs font-bold text-brand-ink">4.8</span>
                 </div>
               </Reveal>

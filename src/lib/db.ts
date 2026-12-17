@@ -7,7 +7,7 @@ import { BASE_PATH } from "@/demo/base";
 export type Q = <T = Record<string, unknown>>(sql: string, params?: unknown[]) => Promise<T[]>;
 
 const DATA_DIR = "idb://ziyo-demo-v1";
-const SCHEMA_VERSION = String(MIGRATIONS.length) + ":v1";
+const SCHEMA_VERSION = String(MIGRATIONS.length) + ":test-v2";
 
 type State = { db: PGliteType; userId: string };
 let ready: Promise<State> | null = null;
@@ -88,7 +88,7 @@ async function boot(): Promise<State> {
   for (const sql of MIGRATIONS) await db.exec(sql);
   progress("seed");
   await db.exec("set timezone = 'Asia/Tashkent'");
-  const uid = (await db.query<{ id: string }>("insert into auth.users (email, raw_user_meta_data) values ('demo@ziyo.local', $1) returning id", [JSON.stringify({ full_name: "Demo direktor" })])).rows[0].id;
+  const uid = (await db.query<{ id: string }>("insert into auth.users (email, raw_user_meta_data) values ('direktor@ziyo.test', $1) returning id", [JSON.stringify({ full_name: "Direktor" })])).rows[0].id;
   const { seedDemo } = await import("@/server/demo-seed");
   const q: Q = async (sql, params) => (await db.query(sql, params as unknown[])).rows as never;
   await db.exec("begin");
@@ -107,7 +107,14 @@ export function getDb(): Promise<State> {
   return ready;
 }
 
-/** Deletes this browser's demo data and builds a fresh demo centre. */
+/** Writes pending changes to IndexedDB now (PGlite otherwise flushes lazily). */
+export async function flushDb() {
+  if (typeof window === "undefined") return;
+  const s = await getDb();
+  await s.db.syncToFs();
+}
+
+/** Deletes this browser's test data and builds a fresh demo centre. */
 export async function resetDemoData() {
   const s = await getDb();
   await s.db.close();
