@@ -1,8 +1,8 @@
-import { asUser } from "@/lib/db";
 import { can } from "@/lib/permissions";
 import { allocateFifo, debtOn, balance, type InvoiceState } from "@/lib/money";
 import { todayTashkent } from "@/lib/time";
 import type { Ctx } from "@/server/context";
+import { byId, db } from "@/lib/store";
 
 export type Student360 = {
   s: { id: string; full_name: string; phone: string | null; birth_date: string | null; status: string; notes: string | null; source: string | null; created_at: string; parent_id: string | null };
@@ -15,58 +15,64 @@ export type Student360 = {
 };
 
 export async function loadStudent(ctx: Ctx, id: string): Promise<Student360 | null> {
-  return asUser(ctx.userId, async (q) => {
-    const [s] = await q<Student360["s"]>(
-      "select id, full_name, phone, birth_date, status, notes, source, created_at, parent_id from students where id = $1 and org_id = $2",
-      [id, ctx.org.id],
-    );
-    if (!s) return null;
-    const [parent] = s.parent_id
-      ? await q<NonNullable<Student360["parent"]>>(
-          "select id, full_name, phone, telegram_opt_in, portal_token_hash is not null as has_portal from parents where id = $1",
-          [s.parent_id],
-        )
-      : [];
-    const enrollments = await q<Student360["enrollments"][number]>(
-      `select e.id, g.id as group_id, g.name as group, c.name as course, g.days, to_char(g.start_time, 'HH24:MI') as start, t.full_name as teacher,
-              e.start_date, e.discount_percent, coalesce(g.price_override, c.price) as price
-         from enrollments e join groups g on g.id = e.group_id join courses c on c.id = g.course_id left join teachers t on t.id = g.teacher_id
-        where e.student_id = $1 and e.active order by e.created_at`,
-      [id],
-    );
-    const attendance = await q<Student360["attendance"][number]>(
-      `select l.date, g.name as group, a.status, a.grade, a.comment from attendance a join lessons l on l.id = a.lesson_id join groups g on g.id = l.group_id
-        where a.student_id = $1 order by l.date desc, l.start_time desc limit 40`,
-      [id],
-    );
-    const recent = attendance.filter((a) => a.date >= new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10));
-    const grades = attendance.map((a) => a.grade).filter((g): g is number => g != null);
-    const stats = {
-      present: recent.filter((a) => a.status === "present" || a.status === "late").length,
-      total: recent.filter((a) => a.status !== "excused").length,
-      avgGrade: grades.length ? Math.round((grades.reduce((x, y) => x + y, 0) / grades.length) * 10) / 10 : null,
+  const d = db();
+  const st = byId(d.students, id);
+  if (!st) return null;
+  const s: Student360["s"] = { id: st.id, full_name: st.full_name, phone: st.phone, birth_date: st.birth_date, status: st.status, notes: st.notes, source: st.source, created_at: st.created_at, parent_id: st.parent_id };
+  const p = byId(d.parents, st.parent_id);
+  const parent: Student360["parent"] = p ? { id: p.id, full_name: p.full_name, phone: p.phone, telegram_opt_in: p.telegram_opt_in, has_portal: p.portal_token_hash !== null } : null;
+
+  const enrollments: Student360["enrollments"] = d.enrollments
+    .filter((e) => e.student_id === id && e.active)
+    .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))
+    .flatMap((e) => {
+      const g = byId(d.groups, e.group_id);
+      const c = g ? byId(d.courses, g.course_id) : undefined;
+      if (!g || !c) return [];
+      return [{ id: e.id, group_id: g.id, group: g.name, course: c.name, days: g.days, start: g.start_time, teacher: byId(d.teachers, g.teacher_id)?.full_name ?? null, start_date: e.start_date, discount_percent: e.discount_percent, price: g.price_override ?? c.price }];
+    });
+
+  const lessonById = new Map(d.lessons.map((l) => [l.id, l]));
+  const attendance: Student360["attendance"] = d.attendance
+    .filter((a) => a.student_id === id && lessonById.has(a.lesson_id))
+    .map((a) => {
+      const l = lessonById.get(a.lesson_id)!;
+      return { date: l.date, group: byId(d.groups, l.group_id)?.name ?? "", status: a.status as string, grade: a.grade, comment: a.comment, start: l.start_time };
+    })
+    .sort((a, b) => (a.date !== b.date ? (a.date > b.date ? -1 : 1) : a.start > b.start ? -1 : a.start < b.start ? 1 : 0))
+    .slice(0, 40)
+    .map(({ start: _start, ...a }) => a);
+  const recent = attendance.filter((a) => a.date >= new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10));
+  const grades = attendance.map((a) => a.grade).filter((g): g is number => g != null);
+  const stats = {
+    present: recent.filter((a) => a.status === "present" || a.status === "late").length,
+    total: recent.filter((a) => a.status !== "excused").length,
+    avgGrade: grades.length ? Math.round((grades.reduce((x, y) => x + y, 0) / grades.length) * 10) / 10 : null,
+  };
+  let money: Student360["money"] = null;
+  if (can(ctx.perms, "payments.read")) {
+    const inv = d.invoices.filter((i) => i.student_id === id).sort((a, b) => (a.due_date < b.due_date ? -1 : a.due_date > b.due_date ? 1 : 0));
+    const payments: NonNullable<Student360["money"]>["payments"] = d.payments
+      .filter((x) => x.student_id === id)
+      .sort((a, b) => Date.parse(b.paid_at) - Date.parse(a.paid_at))
+      .map((x) => ({ id: x.id, amount: x.amount, method: x.method, paid_at: x.paid_at, receipt_no: x.receipt_no, status: x.status, void_reason: x.void_reason, note: x.note }));
+    const invoices = inv.map((i) => ({ id: i.id, amount: i.amount, discount: i.discount, dueDate: i.due_date, status: i.status, period: i.period }));
+    const pays = payments.map((x) => ({ id: x.id, amount: x.amount, status: x.status as "ok" | "void" }));
+    const alloc = allocateFifo(invoices, pays);
+    money = {
+      debt: debtOn(invoices, pays, todayTashkent()),
+      balance: balance(invoices, pays),
+      invoices: alloc.invoices.reverse(),
+      payments,
     };
-    let money: Student360["money"] = null;
-    if (can(ctx.perms, "payments.read")) {
-      const inv = await q<{ id: string; amount: number; discount: number; due_date: string; status: "ok" | "void"; period: string }>(
-        "select id, amount, discount, due_date, status, period from invoices where student_id = $1 order by due_date", [id]);
-      const payments = await q<NonNullable<Student360["money"]>["payments"][number]>(
-        "select id, amount, method, paid_at, receipt_no, status, void_reason, note from payments where student_id = $1 order by paid_at desc", [id]);
-      const invoices = inv.map((i) => ({ id: i.id, amount: i.amount, discount: i.discount, dueDate: i.due_date, status: i.status, period: i.period }));
-      const alloc = allocateFifo(invoices, payments.map((p) => ({ id: p.id, amount: p.amount, status: p.status as "ok" | "void" })));
-      money = {
-        debt: debtOn(invoices, payments.map((p) => ({ id: p.id, amount: p.amount, status: p.status as "ok" | "void" })), todayTashkent()),
-        balance: balance(invoices, payments.map((p) => ({ id: p.id, amount: p.amount, status: p.status as "ok" | "void" }))),
-        invoices: alloc.invoices.reverse(),
-        payments,
-      };
-    }
-    const history = await q<Student360["history"][number]>(
-      `select a.id, a.action, a.entity, a.before, a.after, a.created_at, u.full_name as actor
-         from audit_logs a left join users u on u.id = a.actor_id
-        where a.student_id = $1 and a.org_id = $2 order by a.created_at desc limit 60`,
-      [id, ctx.org.id],
-    );
-    return { s, parent: parent ?? null, enrollments, attendance, stats, money, history };
-  });
+  }
+  // RLS let audit rows through with audit.read, or student-scoped rows with students.read.
+  const seeAll = can(ctx.perms, "audit.read");
+  const seeStudent = can(ctx.perms, "students.read");
+  const history: Student360["history"] = d.audit_logs
+    .filter((a) => a.student_id === id && (seeAll || seeStudent))
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.id - a.id)
+    .slice(0, 60)
+    .map((a) => ({ id: a.id, action: a.action, entity: a.entity, before: a.before, after: a.after, created_at: a.created_at, actor: byId(d.users, a.actor_id)?.full_name ?? null }));
+  return { s, parent, enrollments, attendance, stats, money, history };
 }

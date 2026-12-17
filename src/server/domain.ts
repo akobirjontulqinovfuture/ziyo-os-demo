@@ -1,136 +1,122 @@
-import type { Q } from "@/lib/db";
+// Domain rules shared by actions and loaders, on the in-memory store. Mutating helpers take the DB handed out by mutate().
 import { addMonths, dueDateFor, formatUZS, monthStart, percentDiscount, prorate } from "@/lib/money";
 import { addDays, lessonDates } from "@/lib/schedule";
 import { todayTashkent } from "@/lib/time";
+import { attendanceByLesson, byId, db, ensureLessonsIn, enrolledCount, groupPrice, newId, nowIso, audit, saveQuiet, StoreError, type DB } from "@/lib/store";
 
-export type Flows = { enroll_invoice: boolean; enroll_welcome: boolean; monthly_invoices: boolean; absence_notice: boolean; debt_reminder: boolean };
+export type Flows = DB["settings"]["flows"];
 export type Settings = { flows: Flows; payment_due_day: number; work_start: string; work_end: string; contact_phone: string | null; contact_telegram: string | null; address: string | null; locale: string };
 
-export async function getSettings(q: Q, orgId: string): Promise<Settings> {
-  const [s] = await q<Settings>(
-    "select flows, payment_due_day, to_char(work_start, 'HH24:MI') as work_start, to_char(work_end, 'HH24:MI') as work_end, contact_phone, contact_telegram, address, locale from organization_settings where org_id = $1",
-    [orgId],
-  );
-  return s;
+export function getSettings(d: DB = db()): Settings {
+  const s = d.settings;
+  return { flows: { ...s.flows }, payment_due_day: s.payment_due_day, work_start: s.work_start, work_end: s.work_end, contact_phone: s.contact_phone, contact_telegram: s.contact_telegram, address: s.address, locale: s.locale };
 }
 
-/** Materialises lessons for active groups in [from, to]. Idempotent (unique group_id + origin_date). */
-export async function ensureLessons(q: Q, orgId: string, from: string, to: string) {
-  await q(
-    `insert into lessons (org_id, group_id, teacher_id, room_id, origin_date, date, start_time, duration_min)
-     select g.org_id, g.id, g.teacher_id, g.room_id, d::date, d::date, g.start_time, g.duration_min
-       from groups g cross join generate_series($2::date, $3::date, interval '1 day') d
-      where g.org_id = $1 and not g.archived and d::date >= g.start_date
-        and extract(isodow from d)::smallint = any (g.days)
-     on conflict (group_id, origin_date) do nothing`,
-    [orgId, from, to],
-  );
+/** Materialises lessons for active groups in [from, to]. Idempotent. Call inside mutate(). */
+export function ensureLessons(d: DB, from: string, to: string) {
+  ensureLessonsIn(d, from, to);
 }
 
-/** After a group's days/time/teacher/room change: drop untouched future lessons and rebuild them. */
-export async function rebuildFutureLessons(q: Q, orgId: string, groupId: string) {
+/** After a group's days/time/teacher/room change: drop untouched future lessons and rebuild them. Call inside mutate(). */
+export function rebuildFutureLessons(d: DB, groupId: string) {
   const today = todayTashkent();
-  await q(
-    `delete from lessons l where l.group_id = $1 and l.date > $2 and l.date = l.origin_date and l.status = 'scheduled'
-        and not exists (select 1 from attendance a where a.lesson_id = l.id)`,
-    [groupId, today],
-  );
-  await ensureLessons(q, orgId, addDays(today, 1), addDays(today, 28));
+  const marked = attendanceByLesson(d);
+  d.lessons = d.lessons.filter((l) => !(l.group_id === groupId && l.date > today && l.date === l.origin_date && l.status === "scheduled" && !marked.has(l.id)));
+  ensureLessonsIn(d, addDays(today, 1), addDays(today, 28));
 }
-
-type GroupPrice = { id: string; name: string; days: number[]; start_time: string; price: number; start_date: string; org_name: string };
 
 export type FlowStep = "profile" | "group" | "invoice" | "schedule" | "message";
 
-/**
- * Ziyo Flow for a new enrolment: links the student to the group, issues the first (prorated) invoice,
- * makes sure the schedule exists and prepares a welcome message for the parent to confirm.
- * Each step after "group" respects the org's flow switches.
- */
-export async function enroll(q: Q, orgId: string, userId: string, studentId: string, groupId: string, discountPercent = 0): Promise<FlowStep[]> {
+/** Ziyo Flow for a new enrolment (see production docs). Call inside mutate(). */
+export function enroll(d: DB, studentId: string, groupId: string, discountPercent = 0): FlowStep[] {
   const steps: FlowStep[] = ["profile"];
-  const settings = await getSettings(q, orgId);
-  const [g] = await q<GroupPrice>(
-    `select g.id, g.name, g.days, to_char(g.start_time, 'HH24:MI') as start_time, coalesce(g.price_override, c.price) as price, g.start_date, o.name as org_name
-       from groups g join courses c on c.id = g.course_id join organizations o on o.id = g.org_id where g.id = $1 and g.org_id = $2`,
-    [groupId, orgId],
-  );
+  const settings = d.settings;
+  const g = byId(d.groups, groupId);
   if (!g) throw new Error("group_not_found");
-  const [{ enrolled, capacity }] = await q<{ enrolled: number; capacity: number }>(
-    "select (select count(*)::int from enrollments where group_id = $1 and active) as enrolled, capacity from groups where id = $1",
-    [groupId],
-  );
-  if (enrolled >= capacity) throw new Error("group_full");
-
+  if (enrolledCount(d, groupId) >= g.capacity) throw new Error("group_full");
+  const price = groupPrice(d, g);
   const today = todayTashkent();
   const start = g.start_date > today ? g.start_date : today;
-  const [e] = await q<{ id: string }>(
-    "insert into enrollments (org_id, student_id, group_id, start_date, discount_percent) values ($1, $2, $3, $4, $5) returning id",
-    [orgId, studentId, groupId, start, discountPercent],
-  );
+  if (d.enrollments.some((e) => e.student_id === studentId && e.group_id === groupId && e.active)) throw new StoreError("23505");
+  const eid = newId(d, "e");
+  const enr = { id: eid, student_id: studentId, group_id: groupId, start_date: start, end_date: null, discount_percent: discountPercent, active: true, created_at: nowIso() };
+  d.enrollments.push(enr);
+  audit(d, "enrollments", "insert", eid, studentId, null, { group_id: groupId, start_date: start, discount_percent: discountPercent });
   steps.push("group");
 
-  if (settings.flows.enroll_invoice && g.price > 0) {
+  if (settings.flows.enroll_invoice && price > 0) {
     const period = monthStart(start);
     const monthEnd = addDays(addMonths(period, 1), -1);
     const total = lessonDates(g.days, period, monthEnd).length;
     const remaining = lessonDates(g.days, start, monthEnd).length;
-    const amount = start === period ? g.price : prorate(g.price, remaining, total);
+    const amount = start === period ? price : prorate(price, remaining, total);
     if (amount > 0) {
       const discount = percentDiscount(amount, discountPercent);
       const due = [dueDateFor(period, settings.payment_due_day), addDays(start, 3)].sort()[1];
-      await q("insert into invoices (org_id, student_id, enrollment_id, period, amount, discount, due_date) values ($1,$2,$3,$4,$5,$6,$7) on conflict do nothing", [orgId, studentId, e.id, period, amount, discount, due]);
+      if (!d.invoices.some((i) => i.enrollment_id === eid && i.period === period)) {
+        const iid = newId(d, "i");
+        d.invoices.push({ id: iid, student_id: studentId, enrollment_id: eid, period, amount, discount, due_date: due, status: "ok", created_at: nowIso() });
+        audit(d, "invoices", "insert", iid, studentId, null, { period, amount, discount, due_date: due });
+      }
       steps.push("invoice");
     }
   }
 
-  await ensureLessons(q, orgId, today, addDays(today, 28));
+  ensureLessonsIn(d, today, addDays(today, 28));
   steps.push("schedule");
 
   if (settings.flows.enroll_welcome) {
-    const [st] = await q<{ full_name: string; parent_id: string | null }>("select full_name, parent_id from students where id = $1", [studentId]);
+    const st = byId(d.students, studentId);
     if (st?.parent_id) {
-      const days = g.days.map((d) => ["", "Du", "Se", "Ch", "Pa", "Ju", "Sh", "Ya"][d]).join(", ");
+      const days = g.days.map((x) => ["", "Du", "Se", "Ch", "Pa", "Ju", "Sh", "Ya"][x]).join(", ");
       const body =
         "Assalomu alaykum! " + st.full_name + " «" + g.name + "» guruhiga qabul qilindi.\n" +
         "Darslar: " + days + ", " + g.start_time + ".\n" +
-        "Oylik to‘lov: " + formatUZS(g.price - percentDiscount(g.price, discountPercent)) + ".\n" + g.org_name;
-      await q("insert into notifications (org_id, kind, parent_id, student_id, body, created_by) values ($1, 'welcome', $2, $3, $4, $5)", [orgId, st.parent_id, studentId, body, userId]);
+        "Oylik to‘lov: " + formatUZS(price - percentDiscount(price, discountPercent)) + ".\n" + d.org.name;
+      d.notifications.push({ id: newId(d, "n"), kind: "welcome", channel: "telegram", parent_id: st.parent_id, student_id: studentId, body, status: "draft", error: null, created_by: d.user_id, created_at: nowIso(), sent_at: null });
       steps.push("message");
     }
   }
   return steps;
 }
 
-/** Issues this month's invoices for every active enrolment that started before the month. Idempotent. */
-export async function ensureMonthlyInvoices(q: Q, orgId: string, period = monthStart(todayTashkent())) {
-  const s = await getSettings(q, orgId);
-  if (!s.flows.monthly_invoices) return 0;
-  const due = dueDateFor(period, s.payment_due_day);
-  const rows = await q<{ id: string }>(
-    `insert into invoices (org_id, student_id, enrollment_id, period, amount, discount, due_date)
-     select e.org_id, e.student_id, e.id, $2::date, p.price,
-            least(p.price, ceil(floor(p.price * e.discount_percent / 100.0) / 1000.0) * 1000)::bigint, $3::date
-       from enrollments e
-       join groups g on g.id = e.group_id
-       join courses c on c.id = g.course_id
-       cross join lateral (select coalesce(g.price_override, c.price) as price) p
-       join students s on s.id = e.student_id
-      where e.org_id = $1 and e.active and e.start_date < $2::date and s.status = 'active' and s.archived_at is null and p.price > 0
-     on conflict do nothing
-     returning id`,
-    [orgId, period, due],
-  );
-  return rows.length;
+/** Issues this month's invoices for every active enrolment that started before the month. Idempotent. Call inside mutate(). */
+export function ensureMonthlyInvoices(d: DB, period = monthStart(todayTashkent())): number {
+  if (!d.settings.flows.monthly_invoices) return 0;
+  const due = dueDateFor(period, d.settings.payment_due_day);
+  let n = 0;
+  for (const e of d.enrollments) {
+    if (!e.active || e.start_date >= period) continue;
+    const s = byId(d.students, e.student_id);
+    if (!s || s.status !== "active" || s.archived_at) continue;
+    const g = byId(d.groups, e.group_id);
+    if (!g) continue;
+    const price = groupPrice(d, g);
+    if (price <= 0 || d.invoices.some((i) => i.enrollment_id === e.id && i.period === period)) continue;
+    const discount = Math.min(price, Math.ceil(Math.floor((price * e.discount_percent) / 100) / 1000) * 1000);
+    const iid = newId(d, "i");
+    d.invoices.push({ id: iid, student_id: e.student_id, enrollment_id: e.id, period, amount: price, discount, due_date: due, status: "ok", created_at: nowIso() });
+    audit(d, "invoices", "insert", iid, e.student_id, null, { period, amount: price, discount, due_date: due });
+    n++;
+  }
+  return n;
 }
 
-/** Find-or-create a parent by phone, so siblings share one parent and one portal link. */
-export async function upsertParent(q: Q, orgId: string, phone: string, name?: string | null): Promise<string> {
-  const [p] = await q<{ id: string }>(
-    `insert into parents (org_id, phone, full_name) values ($1, $2, nullif($3, ''))
-     on conflict (org_id, phone) do update set full_name = coalesce(nullif(excluded.full_name, ''), parents.full_name)
-     returning id`,
-    [orgId, phone, name ?? ""],
-  );
-  return p.id;
+/** Find-or-create a parent by phone, so siblings share one parent and one portal link. Call inside mutate(). */
+export function upsertParent(d: DB, phone: string, name?: string | null): string {
+  const p = d.parents.find((x) => x.phone === phone);
+  if (p) { if (name) p.full_name = name; return p.id; }
+  const id = newId(d, "p");
+  d.parents.push({ id, full_name: name || null, phone, telegram_chat_id: null, telegram_opt_in: false, telegram_link_code: null, portal_token_hash: null, created_at: nowIso() });
+  return id;
+}
+
+/** For loaders: makes sure the coming four weeks of lessons and this month's invoices exist. Saves without re-render. */
+export function ensureCurrent() {
+  const d = db();
+  const before = d.lessons.length + d.invoices.length;
+  const today = todayTashkent();
+  ensureLessonsIn(d, today, addDays(today, 28));
+  ensureMonthlyInvoices(d);
+  if (d.lessons.length + d.invoices.length !== before) saveQuiet();
 }

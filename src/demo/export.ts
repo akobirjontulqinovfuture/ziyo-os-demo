@@ -1,7 +1,7 @@
 "use client";
 // CSV export computed in the browser (the server version streams .xlsx). Same queries, same RLS.
 import { getContext } from "@/server/context";
-import { asUser } from "@/lib/db";
+import { byId, db, tashkentDate, tashkentTime } from "@/lib/store";
 import { can } from "@/lib/permissions";
 import { debtors } from "@/server/queries/finance";
 import { todayTashkent } from "@/lib/time";
@@ -28,49 +28,57 @@ export async function downloadExport(kind: string, m: string) {
 
   let cols: Col[] = [];
   let rows: Record<string, unknown>[] = [];
-  await asUser(ctx.userId, async (q) => {
-    if (kind === "payments") {
-      cols = [
-        { header: t("export.receipt"), key: "receipt_no", width: 10 }, { header: t("receipt.date"), key: "paid_at", width: 18 },
-        { header: t("receipt.student"), key: "student", width: 28 }, { header: t("pay.amount"), key: "amount", width: 16, money: true },
-        { header: t("pay.method"), key: "method", width: 12 }, { header: t("receipt.by"), key: "by", width: 22 },
-        { header: t("student.statusLabel"), key: "status", width: 14 }, { header: t("pay.note"), key: "note", width: 30 },
-      ];
-      rows = (await q<Record<string, unknown> & { method: string; status: string }>(
-        "select p.receipt_no, to_char(p.paid_at, 'DD.MM.YYYY HH24:MI') as paid_at, s.full_name as student, p.amount, p.method::text as method, u.full_name as by, p.status::text as status, coalesce(p.void_reason, p.note) as note " +
-          "from payments p join students s on s.id = p.student_id left join users u on u.id = p.received_by where p.org_id = $1 and p.paid_at >= $2::date and p.paid_at < $3::date order by p.paid_at",
-        [ctx.org.id, from, to],
-      )).map((r) => ({ ...r, method: t(("pay." + r.method) as Key), status: r.status === "void" ? t("pay.voided") : "OK" }));
-    } else if (kind === "debtors") {
-      cols = [
-        { header: t("receipt.student"), key: "full_name", width: 28 }, { header: t("student.phone"), key: "phone", width: 18 },
-        { header: t("student.parentPhone"), key: "parent_phone", width: 18 }, { header: t("student.group"), key: "groups", width: 26 },
-        { header: t("export.oldest"), key: "oldest", width: 14 }, { header: t("student.debt"), key: "debt", width: 16, money: true },
-      ];
-      rows = (await debtors(q, ctx.org.id, todayTashkent())).map((d) => ({ ...d, phone: formatPhone(d.phone), parent_phone: formatPhone(d.parent_phone) }));
-    } else if (kind === "expenses") {
-      cols = [
-        { header: t("exp.date"), key: "spent_on", width: 14 }, { header: t("exp.category"), key: "category", width: 16 },
-        { header: t("exp.amount"), key: "amount", width: 16, money: true }, { header: t("exp.note"), key: "note", width: 40 },
-      ];
-      rows = (await q<Record<string, unknown> & { category: string }>(
-        "select to_char(spent_on, 'DD.MM.YYYY') as spent_on, category, amount, note from expenses where org_id = $1 and spent_on >= $2::date and spent_on < $3::date order by spent_on",
-        [ctx.org.id, from, to],
-      )).map((r) => ({ ...r, category: t(("exp.cat." + r.category) as Key) }));
-    } else {
-      cols = [
-        { header: t("student.fullName"), key: "full_name", width: 28 }, { header: t("student.phone"), key: "phone", width: 18 },
-        { header: t("student.group"), key: "groups", width: 28 }, { header: t("student.parentName"), key: "parent", width: 24 },
-        { header: t("student.parentPhone"), key: "parent_phone", width: 18 }, { header: t("student.statusLabel"), key: "status", width: 14 },
-      ];
-      rows = (await q<Record<string, unknown> & { phone: string | null; parent_phone: string | null; status: string }>(
-        "select s.full_name, s.phone, (select string_agg(g.name, ', ') from enrollments e join groups g on g.id = e.group_id where e.student_id = s.id and e.active) as groups, " +
-          "p.full_name as parent, p.phone as parent_phone, s.status::text as status from students s left join parents p on p.id = s.parent_id where s.org_id = $1 and s.archived_at is null order by s.full_name",
-        [ctx.org.id],
-      )).map((r) => ({ ...r, phone: formatPhone(r.phone), parent_phone: formatPhone(r.parent_phone), status: t(("student.status." + r.status) as Key) }));
-    }
-  });
-
+  const d = db();
+  const inMonth = (iso: string) => { const x = Date.parse(iso); return x >= Date.parse(from + "T00:00:00+05:00") && x < Date.parse(to + "T00:00:00+05:00"); };
+  const fmtDay = (iso: string) => { const day = tashkentDate(iso); return day.slice(8, 10) + "." + day.slice(5, 7) + "." + day.slice(0, 4); };
+  const groupsOf = (studentId: string) => {
+    const names = d.enrollments.filter((e) => e.student_id === studentId && e.active).map((e) => byId(d.groups, e.group_id)?.name).filter((n): n is string => !!n);
+    return names.length ? names.join(", ") : null;
+  };
+  if (kind === "payments") {
+    cols = [
+      { header: t("export.receipt"), key: "receipt_no", width: 10 }, { header: t("receipt.date"), key: "paid_at", width: 18 },
+      { header: t("receipt.student"), key: "student", width: 28 }, { header: t("pay.amount"), key: "amount", width: 16, money: true },
+      { header: t("pay.method"), key: "method", width: 12 }, { header: t("receipt.by"), key: "by", width: 22 },
+      { header: t("student.statusLabel"), key: "status", width: 14 }, { header: t("pay.note"), key: "note", width: 30 },
+    ];
+    rows = d.payments
+      .filter((p) => inMonth(p.paid_at) && byId(d.students, p.student_id))
+      .sort((a, b) => Date.parse(a.paid_at) - Date.parse(b.paid_at))
+      .map((p) => ({
+        receipt_no: p.receipt_no, paid_at: fmtDay(p.paid_at) + " " + tashkentTime(p.paid_at), student: byId(d.students, p.student_id)!.full_name, amount: p.amount,
+        method: t(("pay." + p.method) as Key), by: byId(d.users, p.received_by)?.full_name ?? null, status: p.status === "void" ? t("pay.voided") : "OK", note: p.void_reason ?? p.note,
+      }));
+  } else if (kind === "debtors") {
+    cols = [
+      { header: t("receipt.student"), key: "full_name", width: 28 }, { header: t("student.phone"), key: "phone", width: 18 },
+      { header: t("student.parentPhone"), key: "parent_phone", width: 18 }, { header: t("student.group"), key: "groups", width: 26 },
+      { header: t("export.oldest"), key: "oldest", width: 14 }, { header: t("student.debt"), key: "debt", width: 16, money: true },
+    ];
+    rows = debtors(d, todayTashkent()).map((x) => ({ ...x, phone: formatPhone(x.phone), parent_phone: formatPhone(x.parent_phone) }));
+  } else if (kind === "expenses") {
+    cols = [
+      { header: t("exp.date"), key: "spent_on", width: 14 }, { header: t("exp.category"), key: "category", width: 16 },
+      { header: t("exp.amount"), key: "amount", width: 16, money: true }, { header: t("exp.note"), key: "note", width: 40 },
+    ];
+    rows = d.expenses
+      .filter((e) => e.spent_on >= from && e.spent_on < to)
+      .sort((a, b) => (a.spent_on < b.spent_on ? -1 : a.spent_on > b.spent_on ? 1 : 0))
+      .map((e) => ({ spent_on: e.spent_on.slice(8, 10) + "." + e.spent_on.slice(5, 7) + "." + e.spent_on.slice(0, 4), category: t(("exp.cat." + e.category) as Key), amount: e.amount, note: e.note }));
+  } else {
+    cols = [
+      { header: t("student.fullName"), key: "full_name", width: 28 }, { header: t("student.phone"), key: "phone", width: 18 },
+      { header: t("student.group"), key: "groups", width: 28 }, { header: t("student.parentName"), key: "parent", width: 24 },
+      { header: t("student.parentPhone"), key: "parent_phone", width: 18 }, { header: t("student.statusLabel"), key: "status", width: 14 },
+    ];
+    rows = d.students
+      .filter((s) => !s.archived_at)
+      .sort((a, b) => a.full_name.localeCompare(b.full_name))
+      .map((s) => {
+        const p = byId(d.parents, s.parent_id);
+        return { full_name: s.full_name, phone: formatPhone(s.phone), groups: groupsOf(s.id), parent: p?.full_name ?? null, parent_phone: formatPhone(p?.phone ?? null), status: t(("student.status." + s.status) as Key) };
+      });
+  }
 
   const esc = (v: unknown) => { const s = v == null ? "" : String(v); return /[",\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   const lines = [cols.map((c) => esc(c.header)).join(",")];

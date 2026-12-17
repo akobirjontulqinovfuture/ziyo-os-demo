@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { GraduationCap } from "lucide-react";
 import { getContext, needOrHome } from "@/server/context";
-import { asUser } from "@/lib/db";
+import { byId, db } from "@/lib/store";
 import { getT } from "@/i18n/server";
 import { PageHeader, Card, Empty, Money, Pill, Initials } from "@/components/kit";
 import { can } from "@/lib/permissions";
@@ -27,28 +27,37 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   const page = Math.max(1, Math.min(200, Number(sp.page) || 1));
   const money = can(ctx.perms, "payments.read");
 
-  const { rows, total, debtMap } = await asUser(ctx.userId, async (db) => {
-    const debtList = money ? await debtors(db, ctx.org.id, todayTashkent()) : [];
-    const debtMap = new Map(debtList.map((d) => [d.id, d.debt]));
-    const digits = q.replace(/\D/g, "");
-    const where = [
-      "s.org_id = $1",
-      "s.archived_at is null",
-      "($2 = '' or s.full_name ilike '%' || $2 || '%' or ($3 <> '' and replace(coalesce(s.phone, ''), '+', '') like '%' || $3 || '%'))",
-      f === "paused" ? "s.status <> 'active'" : "s.status = 'active'",
-      f === "nogroup" ? "not exists (select 1 from enrollments e where e.student_id = s.id and e.active)" : "true",
-      f === "debt" ? "s.id = any($4::uuid[])" : "($4::uuid[] is null or true)",
-    ].join(" and ");
-    const params = [ctx.org.id, q, digits.length >= 3 ? digits : "", f === "debt" ? debtList.map((d) => d.id) : null];
-    const [{ n }] = await db<{ n: number }>("select count(*)::int as n from students s where " + where, params);
-    const rows = await db<{ id: string; full_name: string; phone: string | null; status: string; groups: string | null; created_at: string }>(
-      `select s.id, s.full_name, s.phone, s.status, s.created_at,
-              (select string_agg(g.name, ', ' order by g.name) from enrollments e join groups g on g.id = e.group_id where e.student_id = s.id and e.active) as groups
-         from students s where ${where} order by s.full_name limit 50 offset ${(page - 1) * 50}`,
-      params,
-    );
-    return { rows, total: n, debtMap };
+  const d = db();
+  const debtList = money ? debtors(d, todayTashkent()) : [];
+  const debtMap = new Map(debtList.map((x) => [x.id, x.debt]));
+  const digits = q.replace(/\D/g, "");
+  const phoneQ = digits.length >= 3 ? digits : "";
+  // ilike is case-insensitive; approximate with locale lower-casing.
+  const ql = q.toLocaleLowerCase();
+  const groupsOf = new Map<string, string[]>();
+  for (const e of d.enrollments) {
+    if (!e.active) continue;
+    const g = byId(d.groups, e.group_id);
+    if (!g) continue;
+    const l = groupsOf.get(e.student_id);
+    if (l) l.push(g.name); else groupsOf.set(e.student_id, [g.name]);
+  }
+  const matched = d.students.filter((s) => {
+    if (s.archived_at) return false;
+    if (q !== "" && !(s.full_name.toLocaleLowerCase().includes(ql) || (phoneQ !== "" && (s.phone ?? "").replace(/\+/g, "").includes(phoneQ)))) return false;
+    if (f === "paused" ? s.status === "active" : s.status !== "active") return false;
+    if (f === "nogroup" && groupsOf.has(s.id)) return false;
+    if (f === "debt" && !debtMap.has(s.id)) return false;
+    return true;
   });
+  const total = matched.length;
+  const rows = matched
+    .sort((a, b) => a.full_name.localeCompare(b.full_name))
+    .slice((page - 1) * 50, page * 50)
+    .map((s) => {
+      const gs = groupsOf.get(s.id);
+      return { id: s.id, full_name: s.full_name, phone: s.phone, status: s.status as string, groups: gs ? [...gs].sort((a, b) => a.localeCompare(b)).join(", ") : null, created_at: s.created_at };
+    });
 
   const href = (o: { f?: string; page?: number }) => {
     const u = new URLSearchParams();

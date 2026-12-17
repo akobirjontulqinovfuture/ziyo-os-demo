@@ -3,7 +3,6 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { getContext } from "@/server/context";
-import { asUser } from "@/lib/db";
 import { getT } from "@/i18n/server";
 import { Card, CardHead, Money, Empty, Initials } from "@/components/kit";
 import { can } from "@/lib/permissions";
@@ -12,6 +11,7 @@ import { addDays, fromMin, toMin } from "@/lib/schedule";
 import { todayTashkent, nowMinTashkent } from "@/lib/time";
 import { ensureLessons } from "@/server/domain";
 import { debtors } from "@/server/queries/finance";
+import { attendanceByLesson, byId, db, groupPrice, saveQuiet } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { AttendanceBoard } from "@/components/attendance/attendance-board";
 import { GroupHeaderActions } from "@/components/schedule/group-header-actions";
@@ -27,43 +27,51 @@ export default async function GroupPage({ params, searchParams }: { params: Prom
   const ctx = await getContext();
   const { t } = await getT();
   const today = todayTashkent();
-  const data = await asUser(ctx.userId, async (q) => {
-    const [g] = await q<{ id: string; name: string; course_id: string; course: string; teacher_id: string | null; teacher: string | null; room_id: string | null; room: string | null; days: number[]; start: string; duration: number; capacity: number; price: number; start_date: string; archived: boolean }>(
-      `select g.id, g.name, g.course_id, c.name as course, g.teacher_id, t.full_name as teacher, g.room_id, r.name as room, g.days, to_char(g.start_time, 'HH24:MI') as start,
-              g.duration_min as duration, g.capacity, coalesce(g.price_override, c.price) as price, g.start_date, g.archived
-         from groups g join courses c on c.id = g.course_id left join teachers t on t.id = g.teacher_id left join rooms r on r.id = g.room_id
-        where g.id = $1 and g.org_id = $2`,
-      [id, ctx.org.id],
-    );
-    if (!g) return null;
-    await ensureLessons(q, ctx.org.id, addDays(today, -21), addDays(today, 21));
-    const lessons = await q<{ id: string; date: string; start: string; status: string; marked: number }>(
-      `select l.id, l.date, to_char(l.start_time, 'HH24:MI') as start, l.status, (select count(*)::int from attendance a where a.lesson_id = l.id) as marked
-         from lessons l where l.group_id = $1 and l.date between $2 and $3 order by l.date, l.start_time`,
-      [id, addDays(today, -21), addDays(today, 14)],
-    );
+  // Idempotent top-up, saved quietly (mutate() here would re-render forever).
+  {
+    const d0 = db();
+    const before = d0.lessons.length;
+    ensureLessons(d0, addDays(today, -21), addDays(today, 21));
+    if (d0.lessons.length !== before) saveQuiet();
+  }
+  const d = db();
+  const gr = byId(d.groups, id);
+  const data = !gr ? null : (() => {
+    const g = {
+      id: gr.id, name: gr.name, course_id: gr.course_id, course: byId(d.courses, gr.course_id)?.name ?? "", teacher_id: gr.teacher_id, teacher: byId(d.teachers, gr.teacher_id)?.full_name ?? null,
+      room_id: gr.room_id, room: byId(d.rooms, gr.room_id)?.name ?? null, days: gr.days, start: gr.start_time, duration: gr.duration_min, capacity: gr.capacity, price: groupPrice(d, gr), start_date: gr.start_date, archived: gr.archived,
+    };
+    const marksByLesson = attendanceByLesson(d);
+    // students/enrollments/attendance select: students.read, or the teacher of one of the student's active groups.
+    const taught = new Set(ctx.teacherId ? d.groups.filter((x) => x.teacher_id === ctx.teacherId).map((x) => x.id) : []);
+    const seesStudent = (sid: string) => can(ctx.perms, "students.read") || d.enrollments.some((e) => e.student_id === sid && e.active && taught.has(e.group_id));
+    const [lf, lt] = [addDays(today, -21), addDays(today, 14)];
+    const lessons = d.lessons
+      .filter((l) => l.group_id === id && l.date >= lf && l.date <= lt)
+      .sort((a, b) => (a.date !== b.date ? (a.date < b.date ? -1 : 1) : a.start_time < b.start_time ? -1 : a.start_time > b.start_time ? 1 : 0))
+      .map((l) => ({ id: l.id, date: l.date, start: l.start_time, status: l.status as string, marked: marksByLesson.get(l.id)?.length ?? 0 }));
     const pastOrToday = lessons.filter((l) => l.date <= today && l.status === "scheduled");
     const selected = lessons.find((l) => l.id === sp.lesson) ?? pastOrToday.at(-1) ?? lessons.find((l) => l.status === "scheduled") ?? null;
-    const students = await q<{ id: string; full_name: string; phone: string | null; enrollment_id: string }>(
-      `select s.id, s.full_name, s.phone, e.id as enrollment_id from enrollments e join students s on s.id = e.student_id
-        where e.group_id = $1 and (e.active or ($2::date is not null and e.end_date >= $2::date)) and ($2::date is null or e.start_date <= $2::date) and s.archived_at is null
-        order by s.full_name`,
-      [id, selected?.date ?? null],
-    );
-    const marks = selected
-      ? await q<{ student_id: string; status: string; grade: number | null; comment: string | null }>("select student_id, status, grade, comment from attendance where lesson_id = $1", [selected.id])
-      : [];
-    const history = selected
-      ? await q<{ id: number; action: string; before: { status?: string; student_id?: string } | null; after: { status?: string; student_id?: string } | null; created_at: string; actor: string | null }>(
-          `select a.id, a.action, a.before, a.after, a.created_at, u.full_name as actor from audit_logs a left join users u on u.id = a.actor_id
-            where a.entity = 'attendance' and (coalesce(a.after, a.before) ->> 'lesson_id') = $1::text order by a.created_at desc limit 40`,
-          [selected.id],
-        )
-      : [];
-    const debtMap = can(ctx.perms, "payments.read") ? new Map((await debtors(q, ctx.org.id, today)).map((d) => [d.id, d.debt])) : null;
-    const [{ allowed }] = await q<{ allowed: boolean }>("select app.can_mark_group($1, $2) as allowed", [ctx.org.id, id]);
-    return { g, lessons, selected, students, marks, history, debtMap, canMark: allowed };
-  });
+    const selDate = selected?.date ?? null;
+    const students = d.enrollments
+      .filter((e) => e.group_id === id && (e.active || (selDate !== null && e.end_date !== null && e.end_date >= selDate)) && (selDate === null || e.start_date <= selDate))
+      .map((e) => ({ e, s: byId(d.students, e.student_id) }))
+      .filter((x) => x.s && x.s.archived_at === null && seesStudent(x.s.id))
+      .map((x) => ({ id: x.s!.id, full_name: x.s!.full_name, phone: x.s!.phone, enrollment_id: x.e.id }))
+      .sort((a, b) => a.full_name.localeCompare(b.full_name));
+    const marks = selected ? (marksByLesson.get(selected.id) ?? []).filter((m) => seesStudent(m.student_id)).map((m) => ({ student_id: m.student_id, status: m.status as string, grade: m.grade, comment: m.comment })) : [];
+    type Hist = { status?: string; student_id?: string };
+    // audit_logs visibility: audit.read, students.read (rows with a student), or attendance rows of a group the user may mark.
+    const canMark = can(ctx.perms, "attendance.write") || (can(ctx.perms, "attendance.own") && gr.teacher_id === (ctx.teacherId ?? "__none__"));
+    const seeAudit = can(ctx.perms, "audit.read") || can(ctx.perms, "students.read") || canMark;
+    const history = !selected || !seeAudit ? [] : d.audit_logs
+      .filter((a) => a.entity === "attendance" && ((a.after ?? a.before)?.lesson_id as string | undefined) === selected.id)
+      .sort((a, b) => (a.created_at !== b.created_at ? (a.created_at < b.created_at ? 1 : -1) : b.id - a.id))
+      .slice(0, 40)
+      .map((a) => ({ id: a.id, action: a.action as string, before: a.before as Hist | null, after: a.after as Hist | null, created_at: a.created_at, actor: byId(d.users, a.actor_id)?.full_name ?? null }));
+    const debtMap = can(ctx.perms, "payments.read") ? new Map(debtors(d, today).map((x) => [x.id, x.debt])) : null;
+    return { g, lessons, selected, students, marks, history, debtMap, canMark };
+  })();
   if (!data) notFound();
   const { g } = data;
   const end = fromMin(toMin(g.start) + g.duration);

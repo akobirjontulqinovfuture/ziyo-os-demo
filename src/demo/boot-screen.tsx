@@ -10,9 +10,9 @@ const LABEL: Record<string, Record<(typeof STEPS)[number], string>> = {
   en: { engine: "Starting the database", schema: "Preparing tables", seed: "Preparing the test centre", done: "Ready" },
 };
 const NOTE: Record<string, string> = {
-  uz: "Haqiqiy Postgres brauzeringiz ichida ishlaydi. Ma’lumotlar faqat shu qurilmada saqlanadi.",
-  ru: "Настоящий Postgres работает прямо в браузере. Данные хранятся только на этом устройстве.",
-  en: "A real Postgres runs inside your browser. Data stays on this device only.",
+  uz: "Ma’lumotlar faqat shu qurilmada saqlanadi.",
+  ru: "Данные хранятся только на этом устройстве.",
+  en: "Data stays on this device only.",
 };
 
 export function BootScreen({ step, failed }: { step: string; failed?: boolean }) {

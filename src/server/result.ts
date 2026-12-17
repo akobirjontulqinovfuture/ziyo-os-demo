@@ -1,5 +1,5 @@
 import { ZodError } from "zod";
-import { flushDb, pgErrorCode } from "@/lib/db";
+import { pgErrorCode } from "@/lib/db";
 import { notifyChange } from "@/demo/live";
 import { Forbidden } from "./context";
 
@@ -30,8 +30,6 @@ export function toResult(e: unknown): Result<never> {
 export async function guard<T>(fn: () => Promise<T>): Promise<Result<T>> {
   try {
     const data = await fn();
-    // Browser database: make the write durable before the UI says "done", so a reload right after keeps it.
-    await flushDb();
     notifyChange();
     return ok(data);
   } catch (e) {

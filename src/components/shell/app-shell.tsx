@@ -20,7 +20,10 @@ import { RotateCcw } from "lucide-react";
 import { switchOrg } from "@/server/actions/org";
 import { NAV, isActive } from "./nav";
 import { QuickProvider, useQuick, QUICK_META } from "@/components/quick/quick-provider";
-import { CommandPalette } from "./command-palette";
+import dynamic from "next/dynamic";
+// Ctrl+K palette (cmdk) is fetched on first open only.
+const loadPalette = () => import("./command-palette").then((m) => m.CommandPalette);
+const CommandPalette = dynamic(loadPalette, { ssr: false });
 
 type Props = {
   nav: NavKey[];
@@ -49,6 +52,10 @@ function Shell({ nav, quick, perms, user, org, orgs, children }: Props) {
   // Re-run the entrance only when the view changes (route, tab, view or filter), never while typing a search.
   const viewKey = pathname + "|" + (sp.get("tab") ?? "") + "|" + (sp.get("view") ?? "") + "|" + (sp.get("f") ?? "");
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [paletteSeen, setPaletteSeen] = useState(false);
+  if (paletteOpen && !paletteSeen) setPaletteSeen(true);
+  // Warm the palette in the background after first paint, so Ctrl+K opens instantly; mount it hidden.
+  useEffect(() => { const id = setTimeout(() => { loadPalette().then(() => setPaletteSeen(true)); }, 0); return () => clearTimeout(id); }, []);
   const [moreOpen, setMoreOpen] = useState(false);
 
   useEffect(() => {
@@ -177,7 +184,7 @@ function Shell({ nav, quick, perms, user, org, orgs, children }: Props) {
         </SheetContent>
       </Sheet>
 
-      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} nav={nav} quick={quick} perms={perms} />
+      {paletteSeen && <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} nav={nav} quick={quick} perms={perms} />}
     </div>
   );
 }

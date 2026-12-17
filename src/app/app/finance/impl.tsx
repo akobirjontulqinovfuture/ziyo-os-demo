@@ -3,7 +3,7 @@ import { ExportButton } from "@/demo/export-button";
 import Link from "next/link";
 import { Download, Receipt, Wallet } from "lucide-react";
 import { getContext, needOrHome } from "@/server/context";
-import { asUser } from "@/lib/db";
+import { byId, db, tashkentDate, tashkentTime } from "@/lib/store";
 import { getT } from "@/i18n/server";
 import { Card, CardHead, Empty, Initials, Money, PageHeader, Pill, Stat } from "@/components/kit";
 import { can } from "@/lib/permissions";
@@ -21,6 +21,8 @@ import type { Key } from "@/i18n/t";
 
 
 type Tab = "overview" | "payments" | "debtors" | "expenses";
+
+const tashkentMidnight = (date: string) => Date.parse(date + "T00:00:00+05:00");
 
 const daysAgo = (iso: string, today: string) => Math.round((Date.parse(today) - Date.parse(iso)) / 86400000);
 
@@ -43,43 +45,58 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const canVoid = can(ctx.perms, "payments.void");
   const monthLabel = t(("month." + Number(month.slice(5))) as Key) + " " + month.slice(0, 4);
 
-  const data = await asUser(ctx.userId, async (q) => {
-    const [sum] = await q<{ income: number; expenses: number; payroll_due: number }>(
-      "select (select coalesce(sum(amount), 0)::bigint from payments where org_id = $1 and status = 'ok' and paid_at >= $2::date and paid_at < $3::date) as income, " +
-        "(select coalesce(sum(amount), 0)::bigint from expenses where org_id = $1 and spent_on >= $2::date and spent_on < $3::date) as expenses, " +
-        "(select coalesce(sum(amount), 0)::bigint from payroll where org_id = $1 and paid_at is null) as payroll_due",
-      [ctx.org.id, from, to],
-    );
-    const debtList = seePayments || seeProfit ? await debtors(q, ctx.org.id, today) : [];
-    let series: MonthPoint[] = [];
-    let byCat: { category: string; total: number }[] = [];
-    let byMethod: { method: string; total: number; n: number }[] = [];
-    if (tab === "overview") {
-      const rows = await q<{ m: string; income: number; expenses: number }>(
-        "with months as (select to_char(d, 'YYYY-MM') as m from generate_series($2::date - interval '5 months', $2::date, interval '1 month') d) " +
-          "select m.m, coalesce((select sum(amount) from payments p where p.org_id = $1 and p.status = 'ok' and to_char(p.paid_at, 'YYYY-MM') = m.m), 0)::bigint as income, " +
-          "coalesce((select sum(amount) from expenses e where e.org_id = $1 and to_char(e.spent_on, 'YYYY-MM') = m.m), 0)::bigint as expenses from months m order by m.m",
-        [ctx.org.id, from],
-      );
-      series = rows.map((r) => ({ month: r.m, label: t(("monthS." + Number(r.m.slice(5))) as Key), income: r.income, expenses: r.expenses }));
-      byCat = await q("select category, sum(amount)::bigint as total from expenses where org_id = $1 and spent_on >= $2::date and spent_on < $3::date group by 1 order by 2 desc", [ctx.org.id, from, to]);
-      byMethod = await q("select method::text, sum(amount)::bigint as total, count(*)::int as n from payments where org_id = $1 and status = 'ok' and paid_at >= $2::date and paid_at < $3::date group by 1 order by 2 desc", [ctx.org.id, from, to]);
+  const d = db();
+  // Tashkent calendar month of an instant (the old session ran in Asia/Tashkent).
+  const inMonth = (iso: string) => { const t = Date.parse(iso); return t >= tashkentMidnight(from) && t < tashkentMidnight(to); };
+  const sum = {
+    income: d.payments.reduce((a, p) => (p.status === "ok" && inMonth(p.paid_at) ? a + p.amount : a), 0),
+    expenses: d.expenses.reduce((a, e) => (e.spent_on >= from && e.spent_on < to ? a + e.amount : a), 0),
+    payroll_due: d.payroll.reduce((a, p) => (p.paid_at === null ? a + p.amount : a), 0),
+  };
+  const debtList = seePayments || seeProfit ? debtors(d, today) : [];
+  let series: MonthPoint[] = [];
+  let byCat: { category: string; total: number }[] = [];
+  let byMethod: { method: string; total: number; n: number }[] = [];
+  if (tab === "overview") {
+    const months: string[] = [];
+    for (let i = 5; i >= 0; i--) {
+      const dt = new Date(from + "T00:00:00Z"); dt.setUTCMonth(dt.getUTCMonth() - i);
+      months.push(dt.toISOString().slice(0, 7));
     }
-    const payments = tab === "payments"
-      ? await q<{ id: string; receipt_no: number; amount: number; method: string; paid_at: string; status: string; void_reason: string | null; student_id: string; student: string; by: string | null }>(
-          "select p.id, p.receipt_no, p.amount, p.method::text, to_char(p.paid_at, 'DD.MM HH24:MI') as paid_at, p.status::text, p.void_reason, p.student_id, s.full_name as student, u.full_name as by " +
-            "from payments p join students s on s.id = p.student_id left join users u on u.id = p.received_by where p.org_id = $1 and p.paid_at >= $2::date and p.paid_at < $3::date order by p.paid_at desc limit 500",
-          [ctx.org.id, from, to],
-        )
-      : [];
-    const expenses = tab === "expenses"
-      ? await q<{ id: string; category: string; amount: number; spent_on: string; note: string | null }>(
-          "select id, category, amount, to_char(spent_on, 'DD.MM.YYYY') as spent_on, note from expenses where org_id = $1 and spent_on >= $2::date and spent_on < $3::date order by spent_on desc, created_at desc limit 500",
-          [ctx.org.id, from, to],
-        )
-      : [];
-    return { sum, debtList, series, byCat, byMethod, payments, expenses };
-  });
+    series = months.map((m) => ({
+      month: m,
+      label: t(("monthS." + Number(m.slice(5))) as Key),
+      income: d.payments.reduce((a, p) => (p.status === "ok" && tashkentDate(p.paid_at).slice(0, 7) === m ? a + p.amount : a), 0),
+      expenses: d.expenses.reduce((a, e) => (e.spent_on.slice(0, 7) === m ? a + e.amount : a), 0),
+    }));
+    const cat = new Map<string, number>();
+    for (const e of d.expenses) if (e.spent_on >= from && e.spent_on < to) cat.set(e.category, (cat.get(e.category) ?? 0) + e.amount);
+    byCat = [...cat].map(([category, total]) => ({ category, total })).sort((a, b) => b.total - a.total);
+    const meth = new Map<string, { total: number; n: number }>();
+    for (const p of d.payments) if (p.status === "ok" && inMonth(p.paid_at)) { const x = meth.get(p.method) ?? { total: 0, n: 0 }; x.total += p.amount; x.n++; meth.set(p.method, x); }
+    byMethod = [...meth].map(([method, x]) => ({ method, total: x.total, n: x.n })).sort((a, b) => b.total - a.total);
+  }
+  const payments = tab === "payments"
+    ? d.payments
+        .filter((p) => inMonth(p.paid_at) && byId(d.students, p.student_id))
+        .sort((a, b) => Date.parse(b.paid_at) - Date.parse(a.paid_at))
+        .slice(0, 500)
+        .map((p) => {
+          const day = tashkentDate(p.paid_at);
+          return {
+            id: p.id, receipt_no: p.receipt_no, amount: p.amount, method: p.method as string, paid_at: day.slice(8, 10) + "." + day.slice(5, 7) + " " + tashkentTime(p.paid_at),
+            status: p.status as string, void_reason: p.void_reason, student_id: p.student_id, student: byId(d.students, p.student_id)!.full_name, by: byId(d.users, p.received_by)?.full_name ?? null,
+          };
+        })
+    : [];
+  const expenses = tab === "expenses"
+    ? d.expenses
+        .filter((e) => e.spent_on >= from && e.spent_on < to)
+        .sort((a, b) => (a.spent_on !== b.spent_on ? (a.spent_on > b.spent_on ? -1 : 1) : Date.parse(b.created_at) - Date.parse(a.created_at)))
+        .slice(0, 500)
+        .map((e) => ({ id: e.id, category: e.category, amount: e.amount, spent_on: e.spent_on.slice(8, 10) + "." + e.spent_on.slice(5, 7) + "." + e.spent_on.slice(0, 4), note: e.note }))
+    : [];
+  const data = { sum, debtList, series, byCat, byMethod, payments, expenses };
 
   const totalDebt = data.debtList.reduce((a, d) => a + d.debt, 0);
   const profit = data.sum.income - data.sum.expenses;

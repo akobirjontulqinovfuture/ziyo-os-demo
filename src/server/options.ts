@@ -1,5 +1,5 @@
-import { asUser } from "@/lib/db";
 import { can } from "@/lib/permissions";
+import { db, enrolledCount, groupPrice, byId } from "@/lib/store";
 import type { Ctx } from "./context";
 
 export type Options = {
@@ -9,20 +9,14 @@ export type Options = {
   rooms: { id: string; name: string; capacity: number }[];
 };
 
-/** Small lists the quick-add dialogs need (a center has tens of groups, not thousands). */
+const byName = <T extends { name: string }>(a: T, b: T) => a.name.localeCompare(b.name);
+
+/** Small lists the quick-add dialogs need. */
 export async function loadOptions(ctx: Ctx): Promise<Options> {
-  return asUser(ctx.userId, async (q) => {
-    const groups = await q<Options["groups"][number]>(
-      `select g.id, g.name, c.name as course, coalesce(g.price_override, c.price) as price, g.capacity, g.teacher_id as "teacherId",
-              (select count(*)::int from enrollments e where e.group_id = g.id and e.active) as enrolled
-         from groups g join courses c on c.id = g.course_id where g.org_id = $1 and not g.archived order by g.name`,
-      [ctx.org.id],
-    );
-    const courses = await q<Options["courses"][number]>("select id, name, price from courses where org_id = $1 and active order by name", [ctx.org.id]);
-    const teachers = can(ctx.perms, "groups.write") || can(ctx.perms, "team.write")
-      ? await q<Options["teachers"][number]>("select id, full_name as name from teachers where org_id = $1 and active order by full_name", [ctx.org.id])
-      : [];
-    const rooms = await q<Options["rooms"][number]>("select id, name, capacity from rooms where org_id = $1 order by name", [ctx.org.id]);
-    return { groups, courses, teachers, rooms };
-  });
+  const d = db();
+  const groups = d.groups.filter((g) => !g.archived).map((g) => ({ id: g.id, name: g.name, course: byId(d.courses, g.course_id)?.name ?? "", price: groupPrice(d, g), capacity: g.capacity, teacherId: g.teacher_id, enrolled: enrolledCount(d, g.id) })).sort(byName);
+  const courses = d.courses.filter((c) => c.active).map((c) => ({ id: c.id, name: c.name, price: c.price })).sort(byName);
+  const teachers = can(ctx.perms, "groups.write") || can(ctx.perms, "team.write") ? d.teachers.filter((t) => t.active).map((t) => ({ id: t.id, name: t.full_name })).sort(byName) : [];
+  const rooms = d.rooms.map((r) => ({ id: r.id, name: r.name, capacity: r.capacity })).sort(byName);
+  return { groups, courses, teachers, rooms };
 }

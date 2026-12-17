@@ -53,8 +53,8 @@ export const money = z.union([z.string(), z.number()]).transform((v, ctx) => {
 });
 export const positiveMoney = money.refine((n) => n > 0 && n <= 1_000_000_000, { message: "money" });
 
-export const uuid = z.string().uuid();
-export const optionalUuid = z.preprocess((v) => (v === "" || v == null ? null : v), z.string().uuid().nullable());
+export const uuid = z.string().regex(/^[a-z0-9-]{1,40}$/);
+export const optionalUuid = z.preprocess((v) => (v === "" || v == null ? null : v), z.string().regex(/^[a-z0-9-]{1,40}$/).nullable());
 export const name = z.string().trim().min(2, "name").max(120, "name");
 export const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "date");
 export const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "time");

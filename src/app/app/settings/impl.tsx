@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getContext, needOrHome } from "@/server/context";
-import { asUser } from "@/lib/db";
+import { db } from "@/lib/store";
 import { getT } from "@/i18n/server";
 import { getSettings } from "@/server/domain";
 import { PageHeader } from "@/components/kit";
@@ -18,20 +18,17 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const { t } = await getT();
   const sp = await searchParams;
   const tab: Tab = TABS.includes(sp.tab as Tab) ? (sp.tab as Tab) : "center";
-  const data = await asUser(ctx.userId, async (q) => {
-    const settings = await getSettings(q, ctx.org.id);
-    const [org] = await q<{ name: string; phone: string | null }>("select name, phone from organizations where id = $1", [ctx.org.id]);
-    const courses = await q<{ id: string; name: string; price: number; active: boolean; groups: number }>(
-      "select c.id, c.name, c.price, c.active, (select count(*)::int from groups g where g.course_id = c.id and not g.archived) as groups from courses c where c.org_id = $1 order by c.active desc, c.name",
-      [ctx.org.id],
-    );
-    const rooms = await q<{ id: string; name: string; capacity: number; groups: number }>(
-      "select r.id, r.name, r.capacity, (select count(*)::int from groups g where g.room_id = r.id and not g.archived) as groups from rooms r where r.org_id = $1 order by r.name",
-      [ctx.org.id],
-    );
-    const [linked] = await q<{ n: number }>("select count(*)::int as n from parents where org_id = $1 and telegram_chat_id is not null and telegram_opt_in", [ctx.org.id]);
-    return { settings, org, courses, rooms, linkedParents: linked.n };
-  });
+  const d = db();
+  const settings = getSettings(d);
+  const org = { name: d.org.name, phone: d.org.phone };
+  const courses = d.courses
+    .map((c) => ({ id: c.id, name: c.name, price: c.price, active: c.active, groups: d.groups.filter((g) => g.course_id === c.id && !g.archived).length }))
+    .sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name));
+  const rooms = d.rooms
+    .map((r) => ({ id: r.id, name: r.name, capacity: r.capacity, groups: d.groups.filter((g) => g.room_id === r.id && !g.archived).length }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const linkedParents = d.parents.filter((p) => p.telegram_chat_id !== null && p.telegram_opt_in).length;
+  const data = { settings, org, courses, rooms, linkedParents };
   const status = integrationStatus();
   return (
     <>

@@ -1,7 +1,8 @@
 import crypto from "@/demo/crypto";
 import { notFound } from "next/navigation";
 import { CalendarDays, MapPin, MessageCircle, Phone } from "lucide-react";
-import { asAnon } from "@/lib/db";
+import { addDay, byId, db, tashkentDate, type DB } from "@/lib/store";
+import { todayTashkent } from "@/lib/time";
 import { clientIp, rateLimit } from "@/server/context";
 import { getT } from "@/i18n/server";
 import { Logo } from "@/components/brand";
@@ -31,13 +32,87 @@ const DAY: Key[] = ["day.mon", "day.tue", "day.wed", "day.thu", "day.fri", "day.
 const DOT: Record<string, string> = { present: "bg-brand", late: "bg-warn", absent: "bg-danger", excused: "bg-info" };
 const fmtDate = (iso: string) => iso.slice(8, 10) + "." + iso.slice(5, 7);
 
+type PayTarget = { invoice_id: string; amount: number; due: string } | null;
+
+const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+/** Port of app.portal_pay_target: the oldest invoice not yet covered by payments (FIFO), with what is left of it. */
+function portalPayTarget(d: DB, studentId: string): PayTarget {
+  const paid = d.payments.reduce((s, p) => (p.student_id === studentId && p.status === "ok" ? s + p.amount : s), 0);
+  const inv = d.invoices.filter((i) => i.student_id === studentId && i.status === "ok").sort((a, b) => cmp(a.due_date, b.due_date) || cmp(a.id, b.id));
+  let run = 0;
+  for (const i of inv) {
+    const net = i.amount - i.discount;
+    run += net;
+    if (run > paid) return { invoice_id: i.id, amount: Math.min(run - paid, net), due: i.due_date };
+  }
+  return null;
+}
+
+/** Port of app.portal(token_hash): one parent and only their own children, or null for an unknown token. */
+function portal(hash: string): Portal | null {
+  if (!hash || hash.length !== 64) return null;
+  const d = db();
+  const par = d.parents.find((x) => x.portal_token_hash === hash);
+  if (!par) return null;
+  const today = todayTashkent();
+  const week = addDay(today, 7);
+  const children: Child[] = d.students
+    .filter((st) => st.parent_id === par.id && st.archived_at === null)
+    .sort((a, b) => a.full_name.localeCompare(b.full_name))
+    .map((st) => {
+      const active = d.enrollments.filter((e) => e.student_id === st.id && e.active);
+      const groupIds = new Set(active.map((e) => e.group_id));
+      const groups = active.flatMap((e) => {
+        const g = byId(d.groups, e.group_id);
+        if (!g) return [];
+        const c = byId(d.courses, g.course_id);
+        if (!c) return [];
+        return [{ name: g.name, course: c.name, days: g.days, start: g.start_time, duration: g.duration_min, teacher: byId(d.teachers, g.teacher_id)?.full_name ?? null, room: byId(d.rooms, g.room_id)?.name ?? null }];
+      });
+      const upcoming = d.lessons
+        .filter((l) => groupIds.has(l.group_id) && l.date >= today && l.date <= week)
+        .sort((a, b) => cmp(a.date, b.date) || cmp(a.start_time, b.start_time))
+        .slice(0, 10)
+        .map((l) => ({ date: l.date, start: l.start_time, group: byId(d.groups, l.group_id)!.name, status: l.status, room: byId(d.rooms, l.room_id)?.name ?? null }));
+      const attendance = d.attendance
+        .filter((a) => a.student_id === st.id)
+        .flatMap((a) => {
+          const l = byId(d.lessons, a.lesson_id);
+          const g = l && byId(d.groups, l.group_id);
+          return l && g ? [{ date: l.date, group: g.name, status: a.status, grade: a.grade, comment: a.comment }] : [];
+        })
+        .sort((a, b) => cmp(b.date, a.date))
+        .slice(0, 30);
+      const okInv = d.invoices.filter((i) => i.student_id === st.id && i.status === "ok");
+      const okPay = d.payments.filter((x) => x.student_id === st.id && x.status === "ok");
+      const next = okInv.filter((i) => i.due_date > today).sort((a, b) => cmp(a.due_date, b.due_date))[0];
+      return {
+        id: st.id,
+        name: st.full_name,
+        groups,
+        upcoming,
+        attendance,
+        due_total: okInv.filter((i) => i.due_date <= today).reduce((s, i) => s + i.amount - i.discount, 0),
+        paid_total: okPay.reduce((s, x) => s + x.amount, 0),
+        payments: okPay.sort((a, b) => cmp(b.paid_at, a.paid_at)).slice(0, 6).map((x) => ({ date: tashkentDate(x.paid_at), amount: x.amount, receipt_no: x.receipt_no })),
+        next_invoice: next ? { period: next.period, amount: next.amount - next.discount, due: next.due_date } : null,
+        pay: portalPayTarget(d, st.id),
+      };
+    });
+  return {
+    parent: { name: par.full_name, telegram_opt_in: par.telegram_opt_in && par.telegram_chat_id !== null, link_code: par.telegram_link_code },
+    center: { name: d.org.name, phone: d.settings.contact_phone ?? d.org.phone, telegram: d.settings.contact_telegram, address: d.settings.address },
+    children,
+  };
+}
+
 export default async function PortalPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) notFound();
   if (!(await rateLimit("portal:" + (await clientIp()), 120, 600))) notFound();
   const hash = crypto.createHash("sha256").update(token).digest("hex");
-  const [row] = await asAnon((q) => q<{ data: Portal | null }>("select app.portal($1) as data", [hash]));
-  const data = row?.data;
+  const data = portal(hash);
   if (!data) notFound();
   const { t } = await getT();
   const tg = botLink(data.parent.link_code);

@@ -1,5 +1,5 @@
 // Demo context: the browser's demo director in the demo centre. Same shape as the production context.
-import { getDb, asUser } from "@/lib/db";
+import { db, byId } from "@/lib/store";
 import { can, type Permission, type RoleKey } from "@/lib/permissions";
 
 export const ORG_COOKIE = "ziyo_org";
@@ -15,34 +15,24 @@ export type Ctx = {
   teacherId: string | null;
 };
 
-type MemberRow = { org_id: string; name: string; is_demo: boolean; onboarding_step: number; key: RoleKey; permissions: string[]; full_name: string | null; teacher_id: string | null };
-
 export async function getUser() {
-  const { userId } = await getDb();
-  return { id: userId, email: "direktor@ziyo.test" };
+  return { id: db().user_id, email: "direktor@ziyo.test" };
 }
 
 export async function getContext(): Promise<Ctx> {
-  const { userId } = await getDb();
-  const rows = await asUser(userId, (q) =>
-    q<MemberRow>(
-      `select m.org_id, o.name, o.is_demo, o.onboarding_step, r.key, r.permissions, u.full_name,
-              (select t.id from teachers t where t.org_id = m.org_id and t.user_id = m.user_id limit 1) as teacher_id
-         from memberships m join organizations o on o.id = m.org_id join roles r on r.id = m.role_id join users u on u.id = m.user_id
-        where m.user_id = $1 and m.status = 'active' order by m.created_at`,
-      [userId],
-    ),
-  );
-  const m = rows[0];
+  const d = db();
+  const m = d.memberships.find((x) => x.user_id === d.user_id && x.status === "active")!;
+  const role = byId(d.roles, m.role_id)!;
+  const user = byId(d.users, d.user_id);
   return {
-    userId,
+    userId: d.user_id,
     email: "direktor@ziyo.test",
-    fullName: m.full_name,
-    org: { id: m.org_id, name: m.name, isDemo: m.is_demo, onboardingStep: m.onboarding_step },
-    orgs: rows.map((r) => ({ id: r.org_id, name: r.name })),
-    role: m.key,
-    perms: m.permissions,
-    teacherId: m.teacher_id,
+    fullName: user?.full_name ?? null,
+    org: { id: d.org.id, name: d.org.name, isDemo: d.org.is_demo, onboardingStep: d.org.onboarding_step },
+    orgs: [{ id: d.org.id, name: d.org.name }],
+    role: role.key,
+    perms: role.permissions,
+    teacherId: d.teachers.find((t) => t.user_id === d.user_id)?.id ?? null,
   };
 }
 

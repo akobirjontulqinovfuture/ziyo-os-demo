@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getContext, needOrHome } from "@/server/context";
-import { asUser } from "@/lib/db";
+import { byId, db } from "@/lib/store";
 import { getT } from "@/i18n/server";
 import { Card, CardHead, Empty, Initials, Money, PageHeader, Pill } from "@/components/kit";
 import { can, ROLE_DEFAULTS, type RoleKey } from "@/lib/permissions";
@@ -24,29 +24,32 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
   const thisMonth = todayTashkent().slice(0, 7);
   const month = /^\d{4}-\d{2}$/.test(sp.m ?? "") && sp.m! <= thisMonth ? sp.m! : thisMonth;
 
-  const data = await asUser(ctx.userId, async (q) => {
-    const members = tab === "members"
-      ? await q<{ id: string; user_id: string | null; name: string | null; email: string | null; role: RoleKey; status: string; teacher: string | null }>(
-          "select m.id, m.user_id, u.full_name as name, coalesce(u.email, m.invite_email) as email, r.key as role, m.status, t.full_name as teacher " +
-            "from memberships m join roles r on r.id = m.role_id left join users u on u.id = m.user_id left join teachers t on t.id = coalesce(m.teacher_link, (select id from teachers where user_id = m.user_id and org_id = m.org_id limit 1)) " +
-            "where m.org_id = $1 order by (m.status = 'invited'), r.key, u.full_name",
-          [ctx.org.id],
-        )
-      : [];
-    const teachers = await q<{ id: string; name: string; phone: string | null; salary_type: "fixed" | "percent" | "per_lesson"; salary_value: number; groups: number; linked: boolean }>(
-      "select t.id, t.full_name as name, t.phone, t.salary_type, t.salary_value, (select count(*)::int from groups g where g.teacher_id = t.id and not g.archived) as groups, t.user_id is not null as linked " +
-        "from teachers t where t.org_id = $1 and t.active order by t.full_name",
-      [ctx.org.id],
-    );
-    const roles = tab === "roles" ? await q<{ key: RoleKey; permissions: string[] }>("select key, permissions from roles where org_id = $1", [ctx.org.id]) : [];
-    const payroll = tab === "payroll"
-      ? await q<{ id: string; teacher_id: string; name: string; amount: number; basis: { collected?: number; lessonsHeld?: number; type?: string; value?: number }; paid: boolean }>(
-          "select p.id, p.teacher_id, t.full_name as name, p.amount, p.basis, p.paid_at is not null as paid from payroll p join teachers t on t.id = p.teacher_id where p.org_id = $1 and p.period = $2::date order by t.full_name",
-          [ctx.org.id, month + "-01"],
-        )
-      : [];
-    return { members, teachers, roles, payroll };
-  });
+  const d = db();
+  const byName = (a: string, b: string) => a.localeCompare(b);
+  const members = tab === "members"
+    ? d.memberships
+        .flatMap((m) => {
+          const role = byId(d.roles, m.role_id);
+          if (!role) return [];
+          const u = byId(d.users, m.user_id);
+          const teacher = m.user_id ? d.teachers.find((x) => x.user_id === m.user_id) : undefined;
+          return [{ id: m.id, user_id: m.user_id, name: u?.full_name ?? null, email: u?.email ?? m.invite_email, role: role.key as RoleKey, status: m.status as string, teacher: teacher?.full_name ?? null, invited: m.status === "invited" }];
+        })
+        .sort((a, b) => Number(a.invited) - Number(b.invited) || byName(a.role, b.role) || (a.name === null ? (b.name === null ? 0 : 1) : b.name === null ? -1 : byName(a.name, b.name)))
+        .map(({ invited: _invited, ...m }) => m)
+    : [];
+  const teachers = d.teachers
+    .filter((x) => x.active)
+    .sort((a, b) => byName(a.full_name, b.full_name))
+    .map((x) => ({ id: x.id, name: x.full_name, phone: x.phone, salary_type: x.salary_type, salary_value: x.salary_value, groups: d.groups.filter((g) => g.teacher_id === x.id && !g.archived).length, linked: x.user_id !== null }));
+  const roles = tab === "roles" ? d.roles.map((r) => ({ key: r.key as RoleKey, permissions: r.permissions })) : [];
+  const payroll = tab === "payroll"
+    ? d.payroll
+        .filter((p) => p.period === month + "-01" && byId(d.teachers, p.teacher_id))
+        .map((p) => ({ id: p.id, teacher_id: p.teacher_id, name: byId(d.teachers, p.teacher_id)!.full_name, amount: p.amount, basis: p.basis as { collected?: number; lessonsHeld?: number; type?: string; value?: number }, paid: p.paid_at !== null }))
+        .sort((a, b) => byName(a.name, b.name))
+    : [];
+  const data = { members, teachers, roles, payroll };
 
   return (
     <>

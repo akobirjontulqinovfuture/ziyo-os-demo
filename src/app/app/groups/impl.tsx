@@ -2,13 +2,13 @@ import { fmtDate } from "@/demo/datefmt";
 import Link from "next/link";
 import { CalendarDays, ChevronLeft, ChevronRight, Users } from "lucide-react";
 import { getContext } from "@/server/context";
-import { asUser } from "@/lib/db";
 import { getT } from "@/i18n/server";
 import { PageHeader, Card, Empty, Money } from "@/components/kit";
 import { can } from "@/lib/permissions";
 import { addDays, isoWeekday, weekStart, toMin, fromMin } from "@/lib/schedule";
 import { todayTashkent } from "@/lib/time";
 import { ensureLessons } from "@/server/domain";
+import { byId, db, enrolledCount, groupPrice, saveQuiet } from "@/lib/store";
 import { lessonsBetween, type LessonRow } from "@/server/queries/schedule";
 import { cn } from "@/lib/utils";
 import { QuickButton } from "@/components/quick/quick-button";
@@ -34,30 +34,31 @@ export default async function GroupsPage({ searchParams }: { searchParams: Promi
   const editable = can(ctx.perms, "schedule.write");
   const fmtDay = (d: string) => fmtDate(locale, new Date(d + "T00:00:00Z"), "short", "UTC");
 
-  const data = await asUser(ctx.userId, async (q) => {
-    if (view === "groups") {
-      return {
-        groups: await q<{ id: string; name: string; course: string; teacher: string | null; room: string | null; days: number[]; start: string; duration: number; capacity: number; enrolled: number; price: number }>(
-          `select g.id, g.name, c.name as course, t.full_name as teacher, r.name as room, g.days, to_char(g.start_time, 'HH24:MI') as start, g.duration_min as duration,
-                  g.capacity, coalesce(g.price_override, c.price) as price,
-                  (select count(*)::int from enrollments e where e.group_id = g.id and e.active) as enrolled
-             from groups g join courses c on c.id = g.course_id left join teachers t on t.id = g.teacher_id left join rooms r on r.id = g.room_id
-            where g.org_id = $1 and not g.archived ${teacherOnly ? "and g.teacher_id = $2" : ""} order by g.start_time, g.name`,
-          teacherOnly ? [ctx.org.id, ctx.teacherId] : [ctx.org.id],
-        ),
-        lessons: [] as LessonRow[],
-        teachers: [] as { id: string; name: string }[],
-        rooms: [] as { id: string; name: string }[],
-      };
-    }
+  let data: { groups: { id: string; name: string; course: string; teacher: string | null; room: string | null; days: number[]; start: string; duration: number; capacity: number; enrolled: number; price: number }[]; lessons: LessonRow[]; teachers: { id: string; name: string }[]; rooms: { id: string; name: string }[] };
+  if (view === "groups") {
+    const d = db();
+    const groups = d.groups
+      .filter((g) => !g.archived && byId(d.courses, g.course_id) && (!teacherOnly || g.teacher_id === (ctx.teacherId ?? "__none__")))
+      .sort((x, y) => (x.start_time !== y.start_time ? (x.start_time < y.start_time ? -1 : 1) : x.name.localeCompare(y.name)))
+      .map((g) => ({
+        id: g.id, name: g.name, course: byId(d.courses, g.course_id)!.name, teacher: byId(d.teachers, g.teacher_id)?.full_name ?? null, room: byId(d.rooms, g.room_id)?.name ?? null,
+        days: g.days, start: g.start_time, duration: g.duration_min, capacity: g.capacity, enrolled: enrolledCount(d, g.id), price: groupPrice(d, g),
+      }));
+    data = { groups, lessons: [], teachers: [], rooms: [] };
+  } else {
     const from = view === "day" || view === "rooms" ? date : ws;
     const to = view === "day" || view === "rooms" ? date : addDays(ws, 6);
-    await ensureLessons(q, ctx.org.id, from, to);
-    const lessons = await lessonsBetween(q, ctx.org.id, from, to, teacherOnly ? ctx.teacherId ?? "00000000-0000-0000-0000-000000000000" : sp.teacher && /^[0-9a-f-]{36}$/.test(sp.teacher) ? sp.teacher : null);
-    const teachers = await q<{ id: string; name: string }>("select id, full_name as name from teachers where org_id = $1 and active order by full_name", [ctx.org.id]);
-    const rooms = await q<{ id: string; name: string }>("select id, name from rooms where org_id = $1 order by name", [ctx.org.id]);
-    return { groups: [], lessons, teachers, rooms };
-  });
+    // Idempotent top-up, saved quietly (mutate() here would re-render forever).
+    const d0 = db();
+    const before = d0.lessons.length;
+    ensureLessons(d0, from, to);
+    if (d0.lessons.length !== before) saveQuiet();
+    const d = db();
+    const lessons = lessonsBetween(d, from, to, teacherOnly ? ctx.teacherId ?? "__none__" : sp.teacher && /^[a-z0-9-]{1,40}$/.test(sp.teacher) ? sp.teacher : null);
+    const teachers = d.teachers.filter((t) => t.active).sort((x, y) => x.full_name.localeCompare(y.full_name)).map((t) => ({ id: t.id, name: t.full_name }));
+    const rooms = d.rooms.slice().sort((x, y) => x.name.localeCompare(y.name)).map((r) => ({ id: r.id, name: r.name }));
+    data = { groups: [], lessons, teachers, rooms };
+  }
 
   const link = (o: { view?: View; date?: string }) => {
     const u = new URLSearchParams();

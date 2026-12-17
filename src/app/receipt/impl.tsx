@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { getContext } from "@/server/context";
-import { asUser } from "@/lib/db";
+import { byId, db, studentGroupNames, tashkentDate, tashkentTime } from "@/lib/store";
+import { todayTashkent } from "@/lib/time";
 import { getT } from "@/i18n/server";
 import { Logo } from "@/components/brand";
 import { formatUZS } from "@/lib/money";
@@ -18,16 +19,19 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
   if (!uuid.safeParse(id).success) notFound();
   const ctx = await getContext();
   const { t } = await getT();
-  const [r] = await asUser(ctx.userId, (q) =>
-    q<{ receipt_no: number; amount: number; method: string; paid_at: string; status: string; void_reason: string | null; note: string | null; student: string; phone: string | null; groups: string | null; by: string | null; org: string; org_phone: string | null; address: string | null; balance: number }>(
-      "select p.receipt_no, p.amount, p.method::text, to_char(p.paid_at, 'DD.MM.YYYY HH24:MI') as paid_at, p.status::text, p.void_reason, p.note, s.full_name as student, s.phone, " +
-        "(select string_agg(g.name, ', ') from enrollments e join groups g on g.id = e.group_id where e.student_id = s.id and e.active) as groups, u.full_name as by, o.name as org, coalesce(st.contact_phone, o.phone) as org_phone, st.address, " +
-        "((select coalesce(sum(amount), 0) from payments x where x.student_id = s.id and x.status = 'ok') - (select coalesce(sum(amount - discount), 0) from invoices i where i.student_id = s.id and i.status = 'ok' and i.due_date <= current_date))::bigint as balance " +
-        "from payments p join students s on s.id = p.student_id join organizations o on o.id = p.org_id join organization_settings st on st.org_id = o.id left join users u on u.id = p.received_by " +
-        "where p.id = $1 and p.org_id = $2",
-      [id, ctx.org.id],
-    ),
-  );
+  const d = db();
+  const p = byId(d.payments, id);
+  const s = p ? byId(d.students, p.student_id) : undefined;
+  const day = p ? tashkentDate(p.paid_at) : "";
+  const r = p && s ? {
+    receipt_no: p.receipt_no, amount: p.amount, method: p.method as string,
+    paid_at: day.slice(8, 10) + "." + day.slice(5, 7) + "." + day.slice(0, 4) + " " + tashkentTime(p.paid_at),
+    status: p.status as string, void_reason: p.void_reason, note: p.note, student: s.full_name, phone: s.phone,
+    groups: studentGroupNames(d, s.id), by: byId(d.users, p.received_by)?.full_name ?? null,
+    org: d.org.name, org_phone: d.settings.contact_phone ?? d.org.phone, address: d.settings.address,
+    balance: d.payments.reduce((a, x) => (x.student_id === s.id && x.status === "ok" ? a + x.amount : a), 0)
+      - d.invoices.reduce((a, i) => (i.student_id === s.id && i.status === "ok" && i.due_date <= todayTashkent() ? a + i.amount - i.discount : a), 0),
+  } : null;
   if (!r) notFound();
   return (
     <main className="grid min-h-dvh place-items-start justify-center bg-background px-4 py-8 print:bg-white print:p-0">

@@ -4,11 +4,11 @@ Live: **https://akobirjontulqinovfuture.github.io/ziyo-os-demo/**
 
 ZIYO OS is a management system for learning centres in Uzbekistan: students, groups and schedule, attendance, payments and debtors, leads, team and roles. Uzbek first, Russian and English included.
 
-This repository is the static, browser-only test mode (Westminster and Mirzo Ulug‘bek groups, teacher Jurabek Xushvaqtov). It runs the real product code against a real Postgres that lives in your browser ([PGlite](https://pglite.dev), Postgres compiled to WebAssembly):
+This repository is the static, browser-only test mode (Westminster and Mirzo Ulug‘bek groups, teacher Jurabek Xushvaqtov). It runs the real product screens and business rules on a tiny in-memory TypeScript store:
 
-- the same SQL migrations, row-level security policies and seed data as the full version;
-- the same queries and actions, executed on the client instead of a server;
-- data is stored in this browser's IndexedDB and rebuilt every day (or via the user menu → "Test ma’lumotlarini tiklash").
+- no database engine, no WebAssembly: the whole app is a few hundred KB gzipped and opens in under a second, also on low-memory phones;
+- the test centre is generated in the browser from the name lists (no data files);
+- data is saved in this browser's localStorage, rebuilt every day (or via the user menu → "Test ma’lumotlarini tiklash").
 
 ## What is different from the full version
 
@@ -19,7 +19,6 @@ This repository is the static, browser-only test mode (Westminster and Mirzo Ulu
 | Excel import and .xlsx export | Import is off, export is CSV |
 | Shared data on the server | Data lives only in your browser |
 
-The first visit downloads about 16 MB (the Postgres engine) and seeds the demo centre in a few seconds.
 
 ## Run locally
 
