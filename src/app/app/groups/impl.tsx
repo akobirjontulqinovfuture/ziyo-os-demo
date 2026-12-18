@@ -236,7 +236,7 @@ function WeekChip({ l, compact }: { l: LessonRow; compact?: boolean }) {
   return (
     <Link href={"/app/group?id=" + l.group_id + "&lesson=" + l.id} className={cn("tap block rounded-lg border px-2 py-1.5 text-[12px] leading-tight hover:border-foreground/30", cancelled ? "bg-muted text-muted-foreground line-through" : "bg-background", l.clash && !cancelled && "border-danger bg-danger-soft")}>
       <div className="num font-bold">{l.start}</div>
-      <div className="truncate font-semibold">{l.group}</div>
+      <div className="font-semibold break-words">{l.group}</div>
       {!compact && <div className="truncate text-[11px] text-muted-foreground">{l.room ?? l.teacher ?? ""}</div>}
     </Link>
   );
