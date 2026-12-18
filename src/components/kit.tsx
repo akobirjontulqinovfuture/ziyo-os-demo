@@ -52,7 +52,7 @@ export function Stat({ label, value, hint, tone = "default", variant = "default"
         <span className={cn("text-[12px] leading-tight font-semibold sm:truncate sm:text-[13px]", hero ? "text-white/75" : "text-muted-foreground")}>{label}</span>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5 md:mt-3.5">
-        <div className={cn("num font-heading text-[clamp(19px,5.4vw,27px)] leading-none font-extrabold tracking-[-0.035em] whitespace-nowrap md:text-[30px]", hero ? "text-white" : tone === "danger" ? "text-danger" : tone === "brand" ? "text-brand-ink" : "")}>{value}</div>
+        <div className={cn("num font-heading text-[clamp(16px,4.5vw,27px)] leading-none font-extrabold tracking-[-0.035em] whitespace-nowrap md:text-[30px]", hero ? "text-white" : tone === "danger" ? "text-danger" : tone === "brand" ? "text-brand-ink" : "")}>{value}</div>
         {trend && spark && <Trend data={spark} />}
       </div>
       <div className="mt-2.5 flex min-h-6 items-end justify-between gap-2 md:mt-3">
@@ -64,8 +64,8 @@ export function Stat({ label, value, hint, tone = "default", variant = "default"
     </>
   );
   const cls = hero
-    ? "group relative block overflow-hidden rounded-[20px] border border-[#0f3d2e] bg-[#0c1a15] py-3.5 pr-3.5 pl-4 text-white shadow-[0_8px_28px_-10px_rgb(16_185_129/0.28)] sm:py-4 sm:pr-4 sm:pl-5 md:py-[18px] md:pr-5 md:pl-6 dark:border-brand/30 dark:bg-[#0d1f19]"
-    : "card-elevated group relative block overflow-hidden rounded-[20px] border border-black/[0.07] bg-surface py-3.5 pr-3.5 pl-4 sm:py-4 sm:pr-4 sm:pl-5 md:py-[18px] md:pr-5 md:pl-6 dark:border-white/[0.08]";
+    ? "group relative block min-w-0 overflow-hidden rounded-[20px] border border-[#0f3d2e] bg-[#0c1a15] py-3.5 pr-3.5 pl-4 text-white shadow-[0_8px_28px_-10px_rgb(16_185_129/0.28)] sm:py-4 sm:pr-4 sm:pl-5 md:py-[18px] md:pr-5 md:pl-6 dark:border-brand/30 dark:bg-[#0d1f19]"
+    : "card-elevated group relative block min-w-0 overflow-hidden rounded-[20px] border border-black/[0.07] bg-surface py-3.5 pr-3.5 pl-4 sm:py-4 sm:pr-4 sm:pl-5 md:py-[18px] md:pr-5 md:pl-6 dark:border-white/[0.08]";
   return href ? (
     <Link href={href} className={cn(cls, "lift", hero ? "hover:border-brand/60" : "hover:border-foreground/20")}>
       {inner}
