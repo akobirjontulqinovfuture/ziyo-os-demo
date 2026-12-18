@@ -53,9 +53,9 @@ export default async function HomePage() {
         {data.kpi.debt !== null && <Stat label={t("kpi.debt")} value={<CountUp value={data.kpi.debt} money />} hint={t("kpi.debtHint")} tone={data.kpi.debt > 0 ? "danger" : "default"} href="/app/finance?tab=debtors" icon={<HandCoins />} foot={data.debtAging ? <DebtAging buckets={data.debtAging} /> : undefined} />}
         <Stat label={t("kpi.lessonsToday")} value={<CountUp value={data.kpi.lessonsToday} />} href="/app/groups?view=day" icon={<CalendarDays />} spark={data.trend.lessons} sparkHighlight={data.trend.lessonsTodayIndex} />
       </div>
-      <div className="mt-5 grid gap-5 md:mt-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="mt-5 grid grid-cols-1 gap-5 md:mt-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <TodayPanel items={data.items} />
-        <div className="grid content-start gap-5">
+        <div className="grid min-w-0 content-start gap-5">
           <LessonsToday lessons={data.lessons} />
           {data.drafts.length > 0 && <Drafts drafts={data.drafts} telegram={integrationStatus().telegram} />}
         </div>

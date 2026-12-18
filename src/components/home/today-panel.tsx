@@ -55,7 +55,7 @@ export function TodayPanel({ items }: { items: ActionItem[] }) {
   const { t } = useT();
   const { peak, burst } = usePeak(items.length);
   return (
-    <Card className="overflow-hidden">
+    <Card className="min-w-0 overflow-hidden">
       <div className="flex items-end justify-between gap-3 border-b px-5 pt-5 pb-4">
         <div>
           <h2 className="font-heading text-xl font-extrabold tracking-[-0.02em]">{t("today.title")}</h2>
