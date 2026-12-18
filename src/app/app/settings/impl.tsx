@@ -1,3 +1,4 @@
+import { SlideNav } from "@/components/slide-nav";
 import Link from "next/link";
 import { getContext, needOrHome } from "@/server/context";
 import { db } from "@/lib/store";
@@ -34,14 +35,14 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     <>
       <PageHeader title={t("nav.settings")} subtitle={t("set.sub")} />
       <div className="grid gap-6 lg:grid-cols-[200px_minmax(0,1fr)]">
-        <nav className="-mx-4 flex gap-1 overflow-x-auto px-4 lg:mx-0 lg:flex-col lg:px-0" aria-label={t("nav.settings")}>
+        <SlideNav id="settings-tabs" variant="seg" className="-mx-4 flex gap-1 overflow-x-auto px-4 lg:mx-0 lg:flex-col lg:px-0" label={t("nav.settings")}>
           {TABS.map((k) => (
             <Link key={k} href={"?tab=" + k} scroll={false} aria-current={tab === k ? "page" : undefined}
               className={cn("tap shrink-0 rounded-xl px-3.5 py-2 text-sm font-semibold whitespace-nowrap", tab === k ? "bg-surface shadow-soft" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>
               {t(("set.tab." + k) as Key)}
             </Link>
           ))}
-        </nav>
+        </SlideNav>
         <div className="min-w-0">
           {tab === "center" && <CenterForm org={data.org} settings={data.settings} />}
           {tab === "courses" && <div className="grid gap-5"><CoursesPanel courses={data.courses} /><RoomsPanel rooms={data.rooms} /></div>}

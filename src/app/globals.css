@@ -324,10 +324,6 @@
   50% { transform: scale(0.86); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .reveal { opacity: 1; transform: none; }
-  .float-slow, .float-slower, .shine { animation: none !important; }
-}
 
 
 
@@ -421,15 +417,50 @@
 @keyframes view-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--danger) 45%, transparent); } 100% { box-shadow: 0 0 0 10px transparent; } }
 
-@media (prefers-reduced-motion: reduce) {
-  .depth-1, .depth-2, .depth-3, .tilt { transform: none !important; }
-  .spark-line { stroke-dashoffset: 0; animation: none; }
-  .spark-area, .spark-dot { opacity: 1; animation: none; }
-  .burst, .pulse-ring { display: none; animation: none; }
-}
 
 
 @keyframes sheet-up {
   from { opacity: 0; transform: translateY(20px); }
   to { opacity: 1; transform: none; }
+}
+
+/* ── v5: sliding tab indicator ── */
+.slide-nav > :not(.slide-ind) { position: relative; z-index: 1; }
+.slide-ind {
+  position: absolute; top: 0; left: 0; z-index: 0; opacity: 0; pointer-events: none;
+  transition: transform 420ms var(--ease-out-soft), width 420ms var(--ease-out-soft), height 420ms var(--ease-out-soft), opacity 200ms;
+  will-change: transform, width;
+}
+.slide-ind-pill { border-radius: 9999px; background: var(--ink); box-shadow: 0 6px 16px -8px rgb(17 24 39 / 0.55); }
+.dark .slide-ind-pill { box-shadow: 0 6px 16px -8px rgb(0 0 0 / 0.8); }
+.slide-ind-seg { border-radius: 10px; background: var(--surface); box-shadow: var(--shadow-soft), 0 0 0 1px rgb(17 24 39 / 0.04); }
+.dark .slide-ind-seg { box-shadow: 0 0 0 1px rgb(255 255 255 / 0.06), 0 2px 8px rgb(0 0 0 / 0.4); }
+.slide-ind-tile { border-radius: 12px; background: var(--ink); }
+/* Active items give up their own fill so the sliding indicator is the only highlight. */
+.slide-nav [aria-current]:not([aria-current='false']), .slide-nav [aria-selected='true'] { background-color: transparent !important; border-color: transparent !important; box-shadow: none !important; }
+.slide-nav [aria-current]:not([aria-current='false']), .slide-nav [aria-selected='true'] { transition: color 260ms ease, transform 160ms var(--ease-out-soft); }
+
+/* Animations always run, even when the OS asks for reduced motion (product preference). */
+
+/* ── v5: inner app refinements ── */
+@layer components {
+  /* Sidebar: active item gets a short emerald marker that grows in from the rail. */
+  .nav-item::before {
+    content: ""; position: absolute; left: -7px; top: 50%; width: 3px; height: 22px; border-radius: 0 3px 3px 0;
+    background: var(--brand); transform: translateY(-50%) scaleY(0); transform-origin: center;
+    transition: transform 360ms var(--ease-out-soft);
+  }
+  .nav-item[aria-current="page"]::before { transform: translateY(-50%) scaleY(1); }
+  .nav-item .nav-ico { transition: transform 320ms var(--ease-out-soft), background-color 220ms, color 220ms; }
+  .nav-item:hover .nav-ico { transform: translateX(1px); }
+
+  /* Rows: a hairline accent slides in from the left on hover, instead of the whole row floating. */
+  .trow::before {
+    content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0;
+    background: var(--brand); transform: scaleY(0); transition: transform 280ms var(--ease-out-soft); z-index: 2;
+  }
+  .trow:hover::before, .trow:focus-within::before { transform: scaleY(1); }
+
+  /* Cards settle in with a hair more depth on hover when they are links. */
+  .kpi-num { font-feature-settings: "tnum", "ss01"; }
 }

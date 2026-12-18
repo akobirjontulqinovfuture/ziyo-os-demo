@@ -1,3 +1,4 @@
+import { SlideNav } from "@/components/slide-nav";
 import { BASE_PATH } from "@/demo/base";
 import { ExportButton } from "@/demo/export-button";
 import Link from "next/link";
@@ -110,14 +111,14 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         actions={<div className="flex flex-wrap gap-2"><QuickButton kind="expense" variant="outline" /><QuickButton kind="payment" /></div>}
       />
       <div className="mb-5 flex flex-wrap items-center gap-3">
-        <nav className="flex gap-1 overflow-x-auto rounded-xl bg-muted p-1" aria-label={t("nav.finance")}>
+        <SlideNav id="finance-tabs" variant="seg" className="flex gap-1 overflow-x-auto rounded-xl bg-muted p-1" label={t("nav.finance")}>
           {tabs.map((k) => (
             <Link key={k} href={"?tab=" + k + "&m=" + month} scroll={false} aria-current={tab === k ? "page" : undefined}
               className={cn("tap rounded-lg px-3.5 py-1.5 text-sm font-semibold whitespace-nowrap", tab === k ? "bg-surface shadow-soft" : "text-muted-foreground hover:text-foreground")}>
               {t(("fin.tab." + k) as Key)}{k === "debtors" && data.debtList.length > 0 ? " · " + data.debtList.length : ""}
             </Link>
           ))}
-        </nav>
+        </SlideNav>
         {tab !== "debtors" && <div className="ml-auto"><MonthPicker month={month} label={monthLabel} max={thisMonth} /></div>}
       </div>
 

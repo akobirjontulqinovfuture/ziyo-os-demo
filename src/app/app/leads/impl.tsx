@@ -1,5 +1,6 @@
 import { getContext, needOrHome } from "@/server/context";
 import { byId, db } from "@/lib/store";
+import { todayTashkent } from "@/lib/time";
 import { getT } from "@/i18n/server";
 import { PageHeader } from "@/components/kit";
 import { QuickButton } from "@/components/quick/quick-button";
@@ -12,7 +13,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   needOrHome(ctx, "leads.write");
   const { t } = await getT();
   const sp = await searchParams;
-  const cutoff = new Date(Date.now() - 45 * 86_400_000).toISOString();
+  const cutoff = new Date(Date.parse(todayTashkent() + "T00:00:00+05:00") - 45 * 86_400_000).toISOString();
   const d = db();
   const leads: Lead[] = d.leads
     .filter((l) => l.stage !== "won" && l.stage !== "lost" ? true : l.updated_at > cutoff)

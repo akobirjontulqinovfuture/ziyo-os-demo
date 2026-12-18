@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SlideNav } from "@/components/slide-nav";
 import { GraduationCap } from "lucide-react";
 import { getContext, needOrHome } from "@/server/context";
 import { byId, db } from "@/lib/store";
@@ -74,20 +75,20 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
       <PageHeader title={t("nav.students")} subtitle={t("students.count", { n: total })} actions={can(ctx.perms, "students.write") ? <QuickButton kind="student" /> : null} />
       <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center">
         <SearchBox placeholder={t("students.searchPh")} defaultValue={q} />
-        <div className="scrollbar-none -mx-4 flex gap-1.5 overflow-x-auto px-4 md:mx-0 md:px-0">
+        <SlideNav id="students-filter" as="div" className="scrollbar-none -mx-4 flex gap-1.5 overflow-x-auto px-4 md:mx-0 md:px-0">
           {FILTERS.filter((x) => x !== "debt" || money).map((x) => (
             <Link key={x} href={href({ f: x })} aria-current={x === f ? "page" : undefined} className={cn("tap h-9 shrink-0 rounded-full border px-3.5 text-[13px] leading-9 font-semibold", x === f ? "border-ink bg-ink text-surface" : "bg-surface text-muted-foreground hover:text-foreground")}>
               {t(("students.f." + x) as "students.f.all")}
             </Link>
           ))}
-        </div>
+        </SlideNav>
       </div>
       <Card key={f + "|" + q} className="view-in overflow-hidden">
         {rows.length === 0 ? (
           <Empty icon={<GraduationCap />} title={q ? t("students.notFound") : t("students.empty")} text={q ? undefined : t("students.emptySub")} action={!q && can(ctx.perms, "students.write") ? <QuickButton kind="student" /> : undefined} />
         ) : (
           <>
-            <div className="hidden grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_140px_110px] gap-4 border-b px-5 py-3 text-xs font-bold text-muted-foreground uppercase md:grid">
+            <div className="hidden grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_140px_110px] gap-4 border-b bg-muted/45 px-5 py-2.5 text-[11px] font-bold tracking-[0.06em] text-muted-foreground uppercase md:grid">
               <span>{t("students.col.name")}</span><span>{t("students.col.groups")}</span><span className="text-right">{money ? t("students.col.debt") : ""}</span><span className="text-right">{t("students.col.status")}</span>
             </div>
             <ul className="divide-y">
@@ -104,7 +105,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
                         </span>
                       </span>
                       <span className="hidden min-w-0 gap-1 overflow-hidden md:flex">{s.groups ? s.groups.split(", ").map((g) => <span key={g} className="truncate rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-foreground/75">{g}</span>) : <span className="rounded-full bg-warn-soft px-2.5 py-1 text-xs font-semibold text-warn">{t("students.noGroup")}</span>}</span>
-                      <span className="text-right text-sm font-bold">{money && debt > 0 ? <span className="inline-flex items-center gap-1.5"><span className="size-1.5 shrink-0 rounded-full bg-danger" /><Money value={debt} className="text-danger" /></span> : money ? <span className="font-medium text-muted-foreground">—</span> : null}</span>
+                      <span className="text-right text-sm font-bold">{money && debt > 0 ? <span className="inline-flex items-center gap-1.5"><span className="size-1.5 shrink-0 rounded-full bg-danger" /><Money value={debt} className="text-danger" /></span> : money ? <span className="hidden font-medium text-muted-foreground md:inline">—</span> : null}</span>
                       <span className="hidden text-right transition-opacity duration-200 group-hover:opacity-0 md:block">
                         <Pill tone={s.status === "active" ? "green" : s.status === "paused" ? "amber" : "gray"}>{t(("student.status." + s.status) as "student.status.active")}</Pill>
                       </span>

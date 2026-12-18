@@ -1,3 +1,4 @@
+import { SlideNav } from "@/components/slide-nav";
 import { fmtDate } from "@/demo/datefmt";
 import Link from "next/link";
 import { CalendarDays, ChevronLeft, ChevronRight, Users } from "lucide-react";
@@ -73,13 +74,13 @@ export default async function GroupsPage({ searchParams }: { searchParams: Promi
     <>
       <PageHeader title={t("nav.groups")} subtitle={teacherOnly ? t("groups.mySchedule") : undefined} actions={can(ctx.perms, "groups.write") ? <QuickButton kind="group" /> : null} />
       <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <nav className="scrollbar-none -mx-4 flex gap-1 overflow-x-auto px-4 md:mx-0 md:px-0" aria-label={t("groups.views")}>
+        <SlideNav id="groups-views" className="scrollbar-none -mx-4 flex gap-1 overflow-x-auto px-4 md:mx-0 md:px-0" label={t("groups.views")}>
           {VIEWS.filter((v) => !teacherOnly || v === "groups" || v === "day" || v === "week").map((v) => (
             <Link key={v} href={link({ view: v })} aria-current={v === view ? "page" : undefined} className={cn("tap h-9 shrink-0 rounded-full border px-3.5 text-[13px] leading-9 font-semibold", v === view ? "border-ink bg-ink text-surface" : "bg-surface text-muted-foreground hover:text-foreground")}>
               {t(("groups.view." + v) as Key)}
             </Link>
           ))}
-        </nav>
+        </SlideNav>
         {view !== "groups" && (
           <div className="flex items-center gap-1.5">
             <Link href={link({ date: addDays(date, -step) })} className="tap grid size-9 place-items-center rounded-[10px] border bg-surface hover:border-foreground/25" aria-label={t("common.prev")}><ChevronLeft className="size-4" /></Link>

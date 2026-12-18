@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState, useTransition, useActionState } from "react";
 import { useRouter } from "next/navigation";
+import { SlideNav } from "@/components/slide-nav";
 import Link from "next/link";
 import { toast } from "sonner";
 import { DndContext, DragOverlay, PointerSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
@@ -111,7 +112,7 @@ export function LeadsBoard({ leads: initial, options, focus, course, canConvert,
         </div>
       )}
       {/* Mobile stage selector pills: native 360px experience, one crisp column at a time */}
-      <div className="scrollbar-none -mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 pb-1 lg:hidden" role="tablist" aria-label={t("nav.leads")}>
+      <SlideNav id="leads-stages" as="div" role="tablist" label={t("nav.leads")} className="scrollbar-none -mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 pb-1 lg:hidden">
         {STAGES.map((s) => {
           const on = mobileStage === s;
           return (
@@ -122,7 +123,7 @@ export function LeadsBoard({ leads: initial, options, focus, course, canConvert,
             </button>
           );
         })}
-      </div>
+      </SlideNav>
       <DndContext sensors={sensors} onDragStart={(e) => setDragId(String(e.active.id))} onDragCancel={() => setDragId(null)} onDragEnd={onDragEnd}>
         <div className="grid gap-3 pb-4 lg:grid-cols-5">
           {STAGES.map((s) => (

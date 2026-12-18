@@ -4,15 +4,15 @@ import { useEffect, useId, useRef } from "react";
 import { formatUZS } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
-const reduced = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-/** Renders the final value on the server (no layout shift, no hydration gap), then counts up once on mount. */
+/** Renders the final value on the server (no layout shift, no hydration gap), then counts up once on mount.
+ *  Money values are formatted with thousands separators on every animation frame and carry a smaller so'm unit. */
 export function CountUp({ value, money = false, duration = 900, className }: { value: number; money?: boolean; duration?: number; className?: string }) {
   const ref = useRef<HTMLSpanElement>(null);
   const fmt = (n: number) => (money ? formatUZS(Math.round(n), false) : String(Math.round(n)));
   useEffect(() => {
     const el = ref.current;
-    if (!el || reduced() || value === 0) return;
+    // Animations always run (product preference), even when the OS asks for reduced motion.
+    if (!el || value === 0) return;
     let raf = 0;
     const t0 = performance.now();
     const tick = (t: number) => {
@@ -24,7 +24,12 @@ export function CountUp({ value, money = false, duration = 900, className }: { v
     return () => { cancelAnimationFrame(raf); el.textContent = fmt(value); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, money, duration]);
-  return <span ref={ref} className={cn("num whitespace-nowrap", className)}>{fmt(value)}</span>;
+  return (
+    <span className={cn("num whitespace-nowrap", className)}>
+      <span ref={ref}>{fmt(value)}</span>
+      {money && <span className="ml-[0.3em] align-baseline text-[0.5em] font-bold tracking-normal opacity-60">so&apos;m</span>}
+    </span>
+  );
 }
 
 /** A tiny area sparkline that draws itself in. The last (or highlighted) point gets a dot. */

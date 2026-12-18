@@ -35,22 +35,29 @@ export function CardHead({ title, hint, actions, className }: { title: React.Rea
 }
 
 export function Stat({ label, value, hint, tone = "default", href, icon, spark, sparkHighlight, trend }: { label: string; value: React.ReactNode; hint?: React.ReactNode; tone?: "default" | "brand" | "danger"; href?: string; icon?: React.ReactNode; spark?: number[]; sparkHighlight?: number; trend?: boolean }) {
+  const hasSpark = !!spark && spark.length > 1;
   const inner = (
     <>
-      <div className={cn("flex min-w-0 items-center gap-2 text-[12px] font-semibold text-muted-foreground sm:text-[13px]", icon && "md:pr-10")}>
-        <span aria-hidden className={cn("size-2 shrink-0 rounded-full", tone === "danger" ? "bg-danger" : tone === "brand" ? "bg-brand" : "bg-foreground/25")} />
-        <span className="truncate">{label}</span>
+      {/* Tone rail: a quiet 3px marker that tells the four KPIs apart without extra colour blocks. */}
+      <span aria-hidden className={cn("absolute inset-y-4 left-0 w-[3px] rounded-r-full transition-[top,bottom] duration-300 group-hover:inset-y-2.5", tone === "danger" ? "bg-danger/70" : tone === "brand" ? "bg-brand" : "bg-foreground/15")} />
+      <div className="flex min-w-0 items-center gap-2">
+        {icon && (
+          <span aria-hidden className={cn("grid size-6 shrink-0 place-items-center rounded-[8px] transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-110 sm:size-7 sm:rounded-[9px] [&_svg]:size-[14px] sm:[&_svg]:size-[15px]", tone === "danger" ? "bg-danger-soft text-danger" : tone === "brand" ? "bg-brand-soft text-brand-ink" : "bg-muted text-foreground/70")}>{icon}</span>
+        )}
+        <span className="text-[12px] leading-tight font-semibold text-muted-foreground sm:truncate sm:text-[13px]">{label}</span>
       </div>
-      <div className={cn("num mt-2.5 font-heading text-[clamp(18px,5.2vw,26px)] leading-none whitespace-nowrap font-extrabold tracking-[-0.035em] md:mt-3 md:text-[30px]", tone === "danger" && "text-danger", tone === "brand" && "text-brand-ink")}>{value}</div>
-      {trend && spark && <div className="mt-2"><Trend data={spark} /></div>}
-      {hint && <div className="mt-2 truncate text-[11px] text-muted-foreground sm:text-xs">{hint}</div>}
-      {spark && spark.length > 1 && <Sparkline data={spark} highlight={sparkHighlight} tone={tone === "danger" ? "danger" : tone === "brand" ? "brand" : "ink"} className="mt-3 -mb-1" />}
-      {icon && (
-        <span aria-hidden className={cn("absolute top-4 right-4 hidden size-9 place-items-center rounded-xl transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-110 md:top-5 md:right-5 md:grid [&_svg]:size-[18px]", tone === "danger" ? "bg-danger-soft text-danger" : tone === "brand" ? "bg-brand-soft text-brand-ink" : "bg-muted text-foreground/70")}>{icon}</span>
-      )}
+      <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5 md:mt-3.5">
+        <div className={cn("num font-heading text-[clamp(19px,5.4vw,27px)] leading-none font-extrabold tracking-[-0.035em] whitespace-nowrap md:text-[30px]", tone === "danger" && "text-danger", tone === "brand" && "text-brand-ink")}>{value}</div>
+        {trend && spark && <Trend data={spark} />}
+      </div>
+      <div className="mt-2.5 flex min-h-6 items-end justify-between gap-2 md:mt-3">
+        <span className="min-w-0 pb-0.5 text-[11px] leading-tight text-muted-foreground sm:truncate sm:text-xs">{hint ?? "\u00a0"}</span>
+        {hasSpark && <Sparkline data={spark!} highlight={sparkHighlight} tone={tone === "danger" ? "danger" : tone === "brand" ? "brand" : "ink"} className="!hidden !h-6 shrink-0 sm:!block sm:w-[44%] sm:max-w-[120px]" />}
+      </div>
+      {hasSpark && <Sparkline data={spark!} highlight={sparkHighlight} tone={tone === "danger" ? "danger" : tone === "brand" ? "brand" : "ink"} className="mt-2 !h-5 w-full sm:!hidden" />}
     </>
   );
-  const cls = "card-elevated group relative block overflow-hidden rounded-[20px] border border-black/[0.07] bg-surface p-3.5 sm:p-4 md:p-5 dark:border-white/[0.08]";
+  const cls = "card-elevated group relative block overflow-hidden rounded-[20px] border border-black/[0.07] bg-surface py-3.5 pr-3.5 pl-4 sm:py-4 sm:pr-4 sm:pl-5 md:py-[18px] md:pr-5 md:pl-6 dark:border-white/[0.08]";
   return href ? (
     <a href={href} className={cn(cls, "lift hover:border-foreground/20")}>
       {inner}

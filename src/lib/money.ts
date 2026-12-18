@@ -18,10 +18,10 @@ export function parseUZS(input: string | number): number | null {
   return Number.isSafeInteger(n) ? n : null;
 }
 
-/** 1250000 -> "1 250 000 so'm" (narrow no-break spaces so it never wraps mid-number). */
+/** 1250000 -> "1 250 000 so'm" (no-break spaces so it never wraps mid-number). */
 export function formatUZS(n: number, withUnit = true): string {
   const sign = n < 0 ? "−" : "";
-  const digits = Math.abs(Math.trunc(n)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, "\u202f");
+  const digits = Math.abs(Math.trunc(n)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0");
   return sign + digits + (withUnit ? "\u00a0so'm" : "");
 }
 

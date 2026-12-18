@@ -1,3 +1,4 @@
+import { SlideNav } from "@/components/slide-nav";
 import Link from "next/link";
 import { getContext, needOrHome } from "@/server/context";
 import { byId, db } from "@/lib/store";
@@ -54,14 +55,14 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
   return (
     <>
       <PageHeader title={t("nav.team")} subtitle={t("team.sub")} actions={manage ? <div className="flex gap-2"><TeacherButton variant="outline" />{tab === "members" && <InviteButton teachers={data.teachers.filter((x) => !x.linked).map((x) => ({ id: x.id, name: x.name }))} />}</div> : null} />
-      <nav className="mb-5 flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl bg-muted p-1" aria-label={t("nav.team")}>
+      <SlideNav id="team-tabs" variant="seg" className="mb-5 flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl bg-muted p-1" label={t("nav.team")}>
         {tabs.map((k) => (
           <Link key={k} href={"?tab=" + k} scroll={false} aria-current={tab === k ? "page" : undefined}
             className={cn("tap rounded-lg px-3.5 py-1.5 text-sm font-semibold whitespace-nowrap", tab === k ? "bg-surface shadow-soft" : "text-muted-foreground hover:text-foreground")}>
             {t(("team.tab." + k) as Key)}
           </Link>
         ))}
-      </nav>
+      </SlideNav>
 
       {tab === "members" && (
         <Card>

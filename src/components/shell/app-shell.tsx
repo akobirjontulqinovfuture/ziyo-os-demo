@@ -96,7 +96,7 @@ function Shell({ nav, quick, perms, user, org, orgs, children }: Props) {
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "tap group relative flex h-11 items-center gap-3 rounded-2xl px-2 text-[14px] font-semibold",
+                  "nav-item tap group relative flex h-11 items-center gap-3 rounded-2xl px-2 text-[14px] font-semibold",
                   active ? "bg-surface text-foreground shadow-soft ring-1 ring-black/[0.04] dark:ring-white/[0.06]" : "text-foreground/65 hover:bg-surface/60 hover:text-foreground",
                 )}
               >

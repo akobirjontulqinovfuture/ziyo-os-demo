@@ -48,8 +48,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
             </div>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {s.phone && <a href={"tel:" + s.phone} className="tap inline-flex h-10 items-center gap-1.5 rounded-full border bg-background px-3.5 text-xs font-bold hover:border-foreground/25 md:hidden"><Phone className="size-3.5 text-brand-ink" />{formatPhone(s.phone)}</a>}
+        <div className="flex items-center gap-2 max-sm:w-full max-sm:[&>*:first-child]:flex-1">
           {money && <QuickButton kind="payment" preset={{ studentId: s.id, amount: money.debt || undefined }} label={t("quick.payment")} />}
           {write && <StudentActions student={{ id: s.id, fullName: s.full_name, phone: s.phone, birthDate: s.birth_date, status: s.status, parentName: data.parent?.full_name ?? "", parentPhone: data.parent?.phone ?? "" }} />}
         </div>
@@ -59,7 +58,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
         {money && (
           <div className="lift rounded-[20px] border border-black/[0.06] bg-surface p-4 shadow-soft dark:border-white/[0.06]">
             <div className="text-[13px] font-medium text-muted-foreground">{t("student.debt")}</div>
-            <div className={cn("num mt-1.5 font-heading text-2xl font-extrabold tracking-[-0.03em]", money.debt > 0 ? "text-danger" : "text-brand-ink")}>{money.debt > 0 ? formatUZS(money.debt, false) : t("student.noDebt")}</div>
+            <div className={cn("num mt-1.5 font-heading text-2xl font-extrabold tracking-[-0.03em]", money.debt > 0 ? "text-danger" : "text-brand-ink")}>{money.debt > 0 ? formatUZS(money.debt) : t("student.noDebt")}</div>
             {money.balance < 0 && <div className="mt-1 text-xs text-muted-foreground">{t("student.advance", { amount: formatUZS(-money.balance) })}</div>}
           </div>
         )}
@@ -79,16 +78,16 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
         </div>
       </div>
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="grid min-w-0 content-start gap-5">
+      <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-5">
           <Card>
-            <CardHead title={t("student.groups")} actions={write ? <EnrollButton studentId={s.id} /> : null} />
+            <CardHead title={t("student.groups")} actions={write ? <EnrollButton studentId={s.id} /> : null} className="flex-nowrap" />
             {data.enrollments.length === 0 ? (
               <Empty title={t("students.noGroup")} text={t("student.noGroupHint")} />
             ) : (
               <ul className="divide-y border-t">
                 {data.enrollments.map((e) => (
-                  <li key={e.id} className="flex items-center gap-3 px-5 py-3">
+                  <li key={e.id} className="flex items-center gap-3 px-4 py-3 sm:px-5">
                     <div className="min-w-0 flex-1">
                       <Link href={"/app/group?id=" + e.group_id} className="font-bold hover:underline">{e.group}</Link>
                       <div className="truncate text-xs text-muted-foreground">
@@ -109,13 +108,13 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
           {money && (
             <Card>
               <CardHead title={t("student.payments")} hint={t("student.paymentsHint")} />
-              <div className="grid gap-5 border-t p-5 md:grid-cols-2">
+              <div className="grid gap-5 border-t p-4 sm:p-5 md:grid-cols-2 [&>*]:min-w-0">
                 <div>
                   <h3 className="mb-2 text-xs font-bold text-muted-foreground uppercase">{t("student.invoices")}</h3>
                   {money.invoices.length === 0 ? <p className="text-sm text-muted-foreground">—</p> : (
                     <ul className="grid gap-1.5">
                       {money.invoices.map((i) => (
-                        <li key={i.id} className="flex items-center gap-2 rounded-xl border px-3 py-2">
+                        <li key={i.id} className="flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2">
                           <div className="min-w-0 flex-1">
                             <div className="text-sm font-bold">{(i as unknown as { period: string }).period.slice(0, 7)}</div>
                             <div className="text-[11px] text-muted-foreground">{t("student.due", { date: i.dueDate })}{i.discount > 0 ? " · " + t("student.discount", { amount: formatUZS(i.discount) }) : ""}</div>
@@ -192,7 +191,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
           )}
         </div>
 
-        <div className="grid min-w-0 content-start gap-5">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-5">
           <ParentCard parent={data.parent} canWrite={write} telegram={integrationStatus().telegram} />
           <Card>
             <CardHead title={t("student.notes")} />
