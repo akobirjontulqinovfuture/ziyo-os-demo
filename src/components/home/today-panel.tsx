@@ -113,10 +113,11 @@ function Row({ item, index }: { item: ActionItem; index: number }) {
       }
     });
 
-  const BAR: Record<number, string> = { 3: "border-l-danger", 2: "border-l-warn", 1: "border-l-brand" };
+  const RAIL: Record<number, string> = { 3: "bg-danger/85", 2: "bg-warn/85", 1: "bg-brand" };
   return (
-    <li className={cn("rise relative px-2.5 py-1 transition-opacity duration-300 sm:px-3", pending && "opacity-50")} style={{ animationDelay: 60 + index * 40 + "ms" }}>
-      <div className={cn("flex flex-col gap-3 rounded-2xl border-l-[3px] px-3 py-3 transition-colors duration-200 hover:bg-muted/60 sm:flex-row sm:items-start", BAR[item.severity] ?? "border-l-transparent", index === 0 && "bg-muted/40")}>
+    <li className={cn("rise relative px-2.5 py-1 transition-opacity duration-300 sm:px-3", pending && "opacity-50")} style={{ animationDelay: 50 + index * 35 + "ms" }}>
+      <div className={cn("relative flex flex-col gap-3 rounded-2xl border border-transparent py-3 pr-3 pl-4 transition-all duration-200 hover:border-black/[0.06] hover:bg-muted/55 sm:flex-row sm:items-start dark:hover:border-white/[0.06]", index === 0 && "border-black/[0.05] bg-muted/40 dark:border-white/[0.05]")}>
+        <span aria-hidden className={cn("absolute top-3 bottom-3 left-1.5 w-[3px] rounded-full", RAIL[item.severity] ?? "bg-transparent")} />
         <div className="flex min-w-0 flex-1 items-start gap-3">
         {(() => { const Icon = ICON[item.kind]; return <span aria-hidden className={cn("relative mt-0.5 grid size-9 shrink-0 place-items-center rounded-[12px] transition-colors duration-300 sm:size-10 sm:rounded-[14px]", fired ? "bg-brand text-brand-foreground" : TILE[item.severity])}>{fired ? <CircleCheck className="size-[18px]" /> : <Icon className="size-[18px]" strokeWidth={2.2} />}{fired && <Burst />}</span>; })()}
         <div className="min-w-0 flex-1">

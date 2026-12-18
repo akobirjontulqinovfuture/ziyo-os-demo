@@ -13,6 +13,7 @@ import { Field, SubmitButton, useErrorText } from "@/components/form";
 import { NativeSelect } from "@/components/native-select";
 import { SheetDialog } from "@/components/quick/sheet-dialog";
 import { flowToast } from "@/components/quick/flow-toast";
+import { useQuick } from "@/components/quick/quick-provider";
 import { useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 import { formatPhone } from "@/lib/validation";
@@ -44,6 +45,7 @@ function contactState(l: Lead, now: number): "overdue" | "soon" | null {
 export function LeadsBoard({ leads: initial, options, focus, course, canConvert, serverNow }: { leads: Lead[]; options: Options; focus?: string; course?: string; canConvert: boolean; serverNow: number }) {
   const { t } = useT();
   const router = useRouter();
+  const { open: openQuick } = useQuick();
   const err = useErrorText();
   const [leads, setLeads] = useState(initial);
   const [seen, setSeen] = useState(initial);
@@ -131,7 +133,7 @@ export function LeadsBoard({ leads: initial, options, focus, course, canConvert,
       <DndContext sensors={sensors} onDragStart={(e) => setDragId(String(e.active.id))} onDragCancel={() => setDragId(null)} onDragEnd={onDragEnd}>
         <div className="grid gap-3 pb-4 lg:grid-cols-5">
           {STAGES.map((s) => (
-            <Column key={s} stage={s} count={byStage[s].length} hiddenMobile={mobileStage !== s}>
+            <Column key={s} stage={s} count={byStage[s].length} hiddenMobile={mobileStage !== s} onAdd={() => openQuick("lead")}>
               {byStage[s].length === 0 ? (
                 <div className="grid flex-1 place-items-center rounded-xl border border-dashed border-foreground/12 px-3 py-8 text-center lg:min-h-[200px]">
                   <div>
@@ -168,7 +170,7 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
   return <button type="button" onClick={onClick} aria-pressed={on} className={cn("tap shrink-0 rounded-full border px-3.5 py-1.5 text-[13px] font-semibold", on ? "border-ink bg-ink text-surface" : "bg-surface hover:border-foreground/30")}>{children}</button>;
 }
 
-function Column({ stage, count, hiddenMobile, children }: { stage: Stage; count: number; hiddenMobile?: boolean; children: React.ReactNode }) {
+function Column({ stage, count, hiddenMobile, onAdd, children }: { stage: Stage; count: number; hiddenMobile?: boolean; onAdd: () => void; children: React.ReactNode }) {
   const { t } = useT();
   const { setNodeRef, isOver } = useDroppable({ id: stage });
   const movable = stage !== "won";
@@ -182,9 +184,12 @@ function Column({ stage, count, hiddenMobile, children }: { stage: Stage; count:
       </header>
       <div className="grid gap-2">{children}</div>
       {count > 0 && movable && (
-        <div aria-hidden className="mt-2 hidden min-h-14 flex-1 place-items-center rounded-xl border border-dashed border-foreground/10 text-muted-foreground/40 lg:grid">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
-        </div>
+        <button type="button" onClick={onAdd} className="tap group/add mt-2 hidden min-h-14 flex-1 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-foreground/20 bg-surface/40 px-2 py-3 text-xs font-semibold text-muted-foreground transition-colors hover:border-brand/60 hover:bg-brand-soft/45 hover:text-brand-ink lg:flex">
+          <span className="grid size-7 place-items-center rounded-full bg-surface text-foreground/75 shadow-[0_1px_2px_rgb(17_24_39/0.06)] ring-1 ring-black/[0.08] transition-transform duration-200 group-hover/add:scale-110 group-hover/add:bg-brand group-hover/add:text-brand-foreground dark:ring-white/[0.1]">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
+          </span>
+          <span className="text-[11px]">{t("leads.addInStage")}</span>
+        </button>
       )}
       {count > 0 && !movable && <div aria-hidden className="hidden flex-1 lg:block" />}
     </section>

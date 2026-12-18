@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
 import { useTheme } from "next-themes";
-import { Archive, ArchiveRestore, CircleCheck, CircleDashed, Download, Pencil, Plus, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, CircleCheck, CircleDashed, Download, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -21,6 +21,7 @@ import { saveCenter, setFlow, updateCourse, setCourseActive, deleteRoom } from "
 import { createCourse, createRoom } from "@/server/actions/groups";
 import { importStudents, type ImportSummary } from "@/server/actions/onboarding";
 import { setLocale } from "@/server/actions/auth";
+import { resetDemoData } from "@/lib/db";
 import type { Flows, Settings } from "@/server/domain";
 import type { IntegrationStatus } from "@/lib/integrations/status";
 import type { Key } from "@/i18n/t";
@@ -35,6 +36,71 @@ function useSaved<T>(state: { ok: true; data: T } | { ok: false; error: string; 
     else if (!state.fields) toast.error(err(state.error));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
+}
+
+function workHourOptions(current: string) {
+  const list: string[] = [];
+  for (let h = 6; h <= 23; h++) {
+    list.push(String(h).padStart(2, "0") + ":00");
+    list.push(String(h).padStart(2, "0") + ":30");
+  }
+  if (current && !list.includes(current)) {
+    list.push(current);
+    list.sort();
+  }
+  return list;
+}
+
+export function CenterOverviewAside({ stats }: { stats: { groups: number; students: number; teachers: number; rooms: number; workStart: string; workEnd: string } }) {
+  const { t } = useT();
+  const [resetting, setResetting] = useState(false);
+  const reset = async () => {
+    setResetting(true);
+    toast(t("demo.resetting"));
+    await resetDemoData();
+    location.reload();
+  };
+  return (
+    <div className="grid content-start gap-4">
+      <Card className="p-4 sm:p-5">
+        <h2 className="text-[15px] font-bold tracking-[-0.015em]">{t("set.statusTitle")}</h2>
+        <p className="mt-0.5 text-xs text-muted-foreground">{t("set.statusHint")}</p>
+        <div className="mt-4 grid grid-cols-2 gap-2.5">
+          <div className="rounded-xl bg-muted/65 px-3 py-2.5">
+            <div className="text-[11px] font-semibold text-muted-foreground">{t("set.statGroups")}</div>
+            <div className="num mt-0.5 font-heading text-xl font-extrabold">{stats.groups}</div>
+          </div>
+          <div className="rounded-xl bg-muted/65 px-3 py-2.5">
+            <div className="text-[11px] font-semibold text-muted-foreground">{t("set.statStudents")}</div>
+            <div className="num mt-0.5 font-heading text-xl font-extrabold text-brand-ink">{stats.students}</div>
+          </div>
+          <div className="rounded-xl bg-muted/65 px-3 py-2.5">
+            <div className="text-[11px] font-semibold text-muted-foreground">{t("set.statTeachers")}</div>
+            <div className="num mt-0.5 font-heading text-xl font-extrabold">{stats.teachers}</div>
+          </div>
+          <div className="rounded-xl bg-muted/65 px-3 py-2.5">
+            <div className="text-[11px] font-semibold text-muted-foreground">{t("set.statRooms")}</div>
+            <div className="num mt-0.5 font-heading text-xl font-extrabold">{stats.rooms}</div>
+          </div>
+        </div>
+        <div className="mt-3 flex items-center justify-between rounded-xl border border-black/[0.06] px-3 py-2 text-xs dark:border-white/[0.06]">
+          <span className="font-semibold text-muted-foreground">{t("set.statHours")}</span>
+          <span className="num font-extrabold">{stats.workStart} – {stats.workEnd}</span>
+        </div>
+      </Card>
+      <Card className="border-brand/25 bg-brand-soft/35 p-4 sm:p-5 dark:bg-brand/10">
+        <div className="flex items-center gap-2">
+          <span aria-hidden className="size-2 rounded-full bg-brand" />
+          <h3 className="text-sm font-extrabold">{t("set.testModeTitle")}</h3>
+        </div>
+        <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{t("set.testModeHint")}</p>
+        <Button type="button" variant="outline" size="sm" onClick={reset} disabled={resetting} className="mt-3.5 w-full gap-2 bg-surface">
+          <RotateCcw className="size-3.5" />
+          {t("demo.reset")}
+        </Button>
+      </Card>
+    </div>
+  );
 }
 
 export function CenterForm({ org, settings }: { org: { name: string; phone: string | null }; settings: Settings }) {
@@ -58,8 +124,16 @@ export function CenterForm({ org, settings }: { org: { name: string; phone: stri
           </NativeSelect>
         </Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label={t("set.workStart")}><Input name="workStart" type="time" defaultValue={settings.work_start} /></Field>
-          <Field label={t("set.workEnd")} error={fe(fields, "workEnd")}><Input name="workEnd" type="time" defaultValue={settings.work_end} /></Field>
+          <Field label={t("set.workStart")}>
+            <NativeSelect name="workStart" defaultValue={settings.work_start} className="num">
+              {workHourOptions(settings.work_start).map((hm) => <option key={hm} value={hm}>{hm}</option>)}
+            </NativeSelect>
+          </Field>
+          <Field label={t("set.workEnd")} error={fe(fields, "workEnd")}>
+            <NativeSelect name="workEnd" defaultValue={settings.work_end} className="num">
+              {workHourOptions(settings.work_end).map((hm) => <option key={hm} value={hm}>{hm}</option>)}
+            </NativeSelect>
+          </Field>
         </div>
         <div className="md:col-span-2"><SubmitButton size="lg">{t("common.save")}</SubmitButton></div>
       </form>

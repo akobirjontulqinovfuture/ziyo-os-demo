@@ -125,7 +125,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
       {tab === "overview" && (
         <div className="grid gap-5">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Stat label={t("fin.income")} value={<Money value={data.sum.income} unit={false} />} hint={t("fin.uzs")} tone="brand" />
+            <Stat label={t("fin.income")} value={<Money value={data.sum.income} unit={false} />} hint={t("fin.uzs")} tone="brand" variant="hero" icon={<Wallet />} />
             <Stat label={t("fin.expenses")} value={<Money value={data.sum.expenses} unit={false} />} hint={t("fin.uzs")} />
             <Stat label={t("fin.profit")} value={<Money value={profit} unit={false} className={profit < 0 ? "text-danger" : ""} />} hint={profit < 0 ? t("fin.loss") : t("fin.uzs")} />
             <Stat label={t("kpi.debt")} value={<Money value={totalDebt} unit={false} />} hint={t("fin.debtors", { n: data.debtList.length })} tone="danger" href="?tab=debtors" />

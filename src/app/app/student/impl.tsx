@@ -44,7 +44,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
             <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground sm:text-sm">
               {s.phone && <a href={"tel:" + s.phone} className="num inline-flex items-center gap-1.5 font-semibold text-foreground/80 hover:text-foreground"><Phone className="size-3.5 text-brand-ink" />{formatPhone(s.phone)}</a>}
               <span className="num">{t("student.since", { date: s.created_at.slice(0, 10) })}</span>
-              {s.source && <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold">{s.source}</span>}
+              {s.source && <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold">{["instagram", "telegram", "friend", "banner", "walkin", "other"].includes(s.source) ? t(("lead.src." + s.source) as Key) : s.source}</span>}
             </div>
           </div>
         </div>

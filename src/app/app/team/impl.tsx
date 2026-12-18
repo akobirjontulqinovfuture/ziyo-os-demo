@@ -2,6 +2,7 @@ import { SlideNav } from "@/components/slide-nav";
 import Link from "next/link";
 import { getContext, needOrHome } from "@/server/context";
 import { byId, db } from "@/lib/store";
+import { ArrowUpRight, Check, Lock } from "lucide-react";
 import { getT } from "@/i18n/server";
 import { Card, CardHead, Empty, Initials, Money, PageHeader, Pill } from "@/components/kit";
 import { can, ROLE_DEFAULTS, type RoleKey } from "@/lib/permissions";
@@ -42,7 +43,19 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
   const teachers = d.teachers
     .filter((x) => x.active)
     .sort((a, b) => byName(a.full_name, b.full_name))
-    .map((x) => ({ id: x.id, name: x.full_name, phone: x.phone, salary_type: x.salary_type, salary_value: x.salary_value, groups: d.groups.filter((g) => g.teacher_id === x.id && !g.archived).length, linked: x.user_id !== null }));
+    .map((x) => {
+      const myGroups = d.groups.filter((g) => g.teacher_id === x.id && !g.archived);
+      const studentIds = new Set<string>();
+      for (const g of myGroups) for (const e of d.enrollments) if (e.group_id === g.id && e.active) studentIds.add(e.student_id);
+      const byDay = [0, 0, 0, 0, 0, 0, 0];
+      for (const g of myGroups) for (const day of g.days) if (day >= 1 && day <= 7) byDay[day - 1]++;
+      const payRow = d.payroll.find((p) => p.teacher_id === x.id && p.period === thisMonth + "-01");
+      return {
+        id: x.id, name: x.full_name, phone: x.phone, salary_type: x.salary_type, salary_value: x.salary_value,
+        groups: myGroups.length, students: studentIds.size, byDay, weeklyTotal: byDay.reduce((a, b) => a + b, 0),
+        estPayroll: payRow?.amount ?? 0, linked: x.user_id !== null,
+      };
+    });
   const roles = tab === "roles" ? d.roles.map((r) => ({ key: r.key as RoleKey, permissions: r.permissions })) : [];
   const payroll = tab === "payroll"
     ? d.payroll
@@ -100,6 +113,126 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
             ))}
           </ul>
         </Card>
+      )}
+
+      {tab === "members" && (
+        <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+          <Card className="overflow-hidden">
+            <CardHead
+              title={t("team.workload")}
+              hint={t("team.workloadHint")}
+              actions={
+                <Link href="?tab=teachers" scroll={false} className="inline-flex items-center gap-1 text-xs font-bold text-brand-ink hover:underline">
+                  {t("team.tab.teachers")}
+                  <ArrowUpRight className="size-3.5" />
+                </Link>
+              }
+            />
+            {data.teachers.length === 0 ? (
+              <Empty title={t("groups.noTeachers")} action={manage ? <TeacherButton /> : undefined} />
+            ) : (
+              <div className="divide-y border-t">
+                {data.teachers.map((tc) => {
+                  const maxDay = Math.max(1, ...tc.byDay);
+                  const dayKeys: Key[] = ["day.mon", "day.tue", "day.wed", "day.thu", "day.fri", "day.sat", "day.sun"];
+                  return (
+                    <div key={tc.id} className="p-4 md:p-5">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <Initials name={tc.name} />
+                          <div className="min-w-0">
+                            <p className="truncate font-bold">{tc.name}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {t("team.groupsN", { n: tc.groups })} · {t("team.studentsN", { n: tc.students })} · {tc.salary_type === "percent" ? t("team.salary.percentOf", { n: tc.salary_value }) : <Money value={tc.salary_value} />}
+                            </p>
+                          </div>
+                        </div>
+                        {pay && tc.estPayroll > 0 && (
+                          <Link href="?tab=payroll" scroll={false} className="tap rounded-xl border border-brand/25 bg-brand-soft/50 px-3 py-1.5 text-right hover:border-brand/50 dark:bg-brand/10">
+                            <span className="block text-[10px] font-semibold text-muted-foreground">{t("team.estPayroll")}</span>
+                            <Money value={tc.estPayroll} className="text-sm font-extrabold text-brand-ink" />
+                          </Link>
+                        )}
+                      </div>
+                      <div className="mt-4">
+                        <div className="mb-2 flex items-center justify-between text-[11px] font-semibold text-muted-foreground">
+                          <span>{t("team.weeklyLessons", { n: tc.weeklyTotal })}</span>
+                          <span className="num">{t("team.studentsN", { n: tc.students })}</span>
+                        </div>
+                        <div className="grid grid-cols-7 gap-1.5">
+                          {tc.byDay.map((n, i) => (
+                            <div key={i} className="flex flex-col items-center gap-1.5">
+                              <div className="flex h-14 w-full items-end rounded-lg bg-muted/70 p-1">
+                                <div
+                                  className={cn("bar-grow w-full rounded-[5px]", n > 0 ? "bg-brand" : "bg-transparent")}
+                                  style={{ height: n > 0 ? Math.max(18, Math.round((n / maxDay) * 100)) + "%" : "0%", animationDelay: i * 45 + "ms" }}
+                                />
+                              </div>
+                              <span className="num text-[11px] font-extrabold text-foreground/85">{n}</span>
+                              <span className="text-[10px] font-semibold text-muted-foreground">{t(dayKeys[i])}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </Card>
+
+          <Card className="overflow-hidden">
+            <CardHead
+              title={t("team.matrixTitle")}
+              hint={t("team.matrixHint")}
+              actions={
+                manage ? (
+                  <Link href="?tab=roles" scroll={false} className="inline-flex items-center gap-1 text-xs font-bold text-brand-ink hover:underline">
+                    {t("team.tab.roles")}
+                    <ArrowUpRight className="size-3.5" />
+                  </Link>
+                ) : null
+              }
+            />
+            <div className="overflow-x-auto border-t">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b bg-muted/40 text-[11px] font-bold text-muted-foreground">
+                    <th className="py-2.5 pr-2 pl-4 md:pl-5">&nbsp;</th>
+                    <th className="px-2 py-2.5 text-center">{t("role.director")}</th>
+                    <th className="px-2 py-2.5 text-center">{t("role.admin")}</th>
+                    <th className="px-2 py-2.5 text-center">{t("role.accountant")}</th>
+                    <th className="py-2.5 pr-4 pl-2 text-center md:pr-5">{t("role.teacher")}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {([
+                    { k: "team.cap.students" as Key, cells: ["yes", "yes", "no", "own"] },
+                    { k: "team.cap.attendance" as Key, cells: ["yes", "yes", "no", "own"] },
+                    { k: "team.cap.schedule" as Key, cells: ["yes", "yes", "no", "own"] },
+                    { k: "team.cap.payments" as Key, cells: ["yes", "yes", "yes", "no"] },
+                    { k: "team.cap.finance" as Key, cells: ["yes", "no", "yes", "no"] },
+                  ] as const).map((row) => (
+                    <tr key={row.k} className="hover:bg-muted/35">
+                      <td className="py-2.5 pr-2 pl-4 font-semibold text-foreground/90 md:pl-5">{t(row.k)}</td>
+                      {row.cells.map((c, idx) => (
+                        <td key={idx} className={cn("px-2 py-2.5 text-center", idx === 3 && "pr-4 md:pr-5")}>
+                          {c === "yes" ? (
+                            <span className="mx-auto grid size-6 place-items-center rounded-full bg-brand-soft text-brand-ink" aria-label="yes"><Check className="size-3.5" strokeWidth={2.6} /></span>
+                          ) : c === "own" ? (
+                            <span className="inline-block rounded-full bg-warn-soft px-1.5 py-0.5 text-[10px] font-bold text-warn" title={t("team.cap.own")}>1/1</span>
+                          ) : (
+                            <span className="mx-auto grid size-6 place-items-center rounded-full bg-muted text-muted-foreground/55" aria-label="no"><Lock className="size-3" /></span>
+                          )}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        </div>
       )}
 
       {tab === "teachers" && (

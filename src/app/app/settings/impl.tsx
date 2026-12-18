@@ -7,7 +7,7 @@ import { getSettings } from "@/server/domain";
 import { PageHeader } from "@/components/kit";
 import { integrationStatus } from "@/lib/integrations/status";
 import { cn } from "@/lib/utils";
-import { CenterForm, CoursesPanel, FlowsPanel, ImportPanel, IntegrationsPanel, RoomsPanel, AppearancePanel } from "@/components/settings/settings-client";
+import { CenterForm, CenterOverviewAside, CoursesPanel, FlowsPanel, ImportPanel, IntegrationsPanel, RoomsPanel, AppearancePanel } from "@/components/settings/settings-client";
 import type { Key } from "@/i18n/t";
 
 type Tab = "center" | "courses" | "flows" | "integrations" | "import" | "appearance";
@@ -29,7 +29,15 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     .map((r) => ({ id: r.id, name: r.name, capacity: r.capacity, groups: d.groups.filter((g) => g.room_id === r.id && !g.archived).length }))
     .sort((a, b) => a.name.localeCompare(b.name));
   const linkedParents = d.parents.filter((p) => p.telegram_chat_id !== null && p.telegram_opt_in).length;
-  const data = { settings, org, courses, rooms, linkedParents };
+  const centerStats = {
+    groups: d.groups.filter((g) => !g.archived).length,
+    students: d.students.filter((s) => s.archived_at === null && s.status === "active").length,
+    teachers: d.teachers.filter((tc) => tc.active).length,
+    rooms: d.rooms.length,
+    workStart: settings.work_start,
+    workEnd: settings.work_end,
+  };
+  const data = { settings, org, courses, rooms, linkedParents, centerStats };
   const status = integrationStatus();
   return (
     <>
@@ -45,7 +53,12 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           ))}
         </SlideNav>
         <div className="min-w-0">
-          {tab === "center" && <CenterForm org={data.org} settings={data.settings} />}
+          {tab === "center" && (
+            <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_310px]">
+              <CenterForm org={data.org} settings={data.settings} />
+              <CenterOverviewAside stats={data.centerStats} />
+            </div>
+          )}
           {tab === "courses" && <div className="grid gap-5"><CoursesPanel courses={data.courses} /><RoomsPanel rooms={data.rooms} /></div>}
           {tab === "flows" && <FlowsPanel flows={data.settings.flows} telegram={status.telegram} />}
           {tab === "integrations" && <IntegrationsPanel status={status} linkedParents={data.linkedParents} />}

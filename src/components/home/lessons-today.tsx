@@ -12,7 +12,7 @@ export function LessonsToday({ lessons }: { lessons: TodayLesson[] }) {
   const now = nowMinTashkent();
   return (
     <Card>
-      <CardHead title={t("lessons.today")} actions={<Link href="/app/groups?view=day" className="text-xs font-bold text-muted-foreground hover:text-foreground">{t("common.all")}</Link>} />
+      <CardHead title={t("lessons.today")} hint={lessons.length > 0 ? t("home.pulseLessons", { a: lessons.filter((l) => l.enrolled > 0 && l.marked >= l.enrolled).length, b: lessons.length }) : undefined} actions={<Link href="/app/groups?view=day" className="text-xs font-bold text-muted-foreground hover:text-foreground">{t("common.all")}</Link>} />
       {lessons.length === 0 ? (
         <Empty icon={<CalendarDays />} title={t("lessons.none")} />
       ) : (

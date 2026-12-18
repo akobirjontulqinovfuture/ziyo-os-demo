@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 
 /** Renders the final value on the server (no layout shift, no hydration gap), then counts up once on mount.
  *  Money values are formatted with thousands separators on every animation frame and carry a smaller so'm unit. */
-export function CountUp({ value, money = false, duration = 900, className }: { value: number; money?: boolean; duration?: number; className?: string }) {
+export function CountUp({ value, money = false, duration = 480, className }: { value: number; money?: boolean; duration?: number; className?: string }) {
   const ref = useRef<HTMLSpanElement>(null);
   const fmt = (n: number) => (money ? formatUZS(Math.round(n), false) : String(Math.round(n)));
   useEffect(() => {

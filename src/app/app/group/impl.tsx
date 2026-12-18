@@ -148,7 +148,7 @@ export default async function GroupPage({ params, searchParams }: { params: Prom
                       <span className="block truncate text-sm font-semibold">{s.full_name}</span>
                       <span className="num block truncate text-[11px] text-muted-foreground">{formatPhone(s.phone)}</span>
                     </span>
-                    {debt > 0 && <Money value={debt} className="text-xs font-bold text-danger" unit={false} />}
+                    {debt > 0 && <Money value={debt} className="rounded-full bg-danger-soft px-2 py-0.5 text-[11px] font-bold text-danger" />}
                   </Link>
                 </li>
               );

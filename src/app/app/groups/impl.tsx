@@ -248,18 +248,28 @@ function roomTone(room: string | null) {
 function WeekChip({ l, compact, past, today }: { l: LessonRow; compact?: boolean; past?: boolean; today?: boolean }) {
   const cancelled = l.status === "cancelled";
   const done = l.enrolled > 0 && l.marked >= l.enrolled;
+  const parts = l.group.split(/\s+[—–-]\s+/);
+  const track = parts[0] ?? l.group;
+  const rawSub = parts.slice(1).join(" · ");
+  const tagMatch = rawSub.match(/\(([^)]+)\)/);
+  const tag = tagMatch?.[1] ?? null;
+  const sub = rawSub.replace(/\s*\([^)]+\)/, "").trim();
   return (
-    <Link href={"/app/group?id=" + l.group_id + "&lesson=" + l.id} className={cn("tap lift relative block overflow-hidden rounded-[10px] border py-1.5 pr-1.5 pl-2.5 text-[12px] leading-tight hover:border-foreground/25",
-      cancelled ? "border-transparent bg-muted text-muted-foreground line-through" : past ? "border-black/[0.04] bg-surface/55 opacity-80 dark:border-white/[0.05]" : "border-black/[0.07] bg-surface shadow-[0_1px_2px_rgb(17_24_39/0.05)] dark:border-white/[0.08]",
-      today && !cancelled && "bg-surface",
+    <Link href={"/app/group?id=" + l.group_id + "&lesson=" + l.id} className={cn("tap lift group/chip relative block overflow-hidden rounded-[12px] border py-2 pr-2 pl-3 text-[12.5px] leading-snug hover:border-foreground/25",
+      cancelled ? "border-transparent bg-muted text-muted-foreground line-through" : past ? "border-black/[0.04] bg-surface/60 opacity-80 dark:border-white/[0.05]" : "border-black/[0.07] bg-surface shadow-[0_1px_2px_rgb(17_24_39/0.05)] dark:border-white/[0.08]",
+      today && !cancelled && "bg-surface shadow-[0_2px_8px_-4px_rgb(16_185_129/0.25)]",
       l.clash && !cancelled && "border-danger bg-danger-soft")}>
-      {!cancelled && <span aria-hidden className={cn("absolute inset-y-1.5 left-0 w-[3px] rounded-r-full", l.clash ? "bg-danger" : roomTone(l.room), past && "opacity-50")} />}
-      <div className="flex items-center gap-1.5">
-        <span className={cn("num text-[12px] font-extrabold tracking-[-0.01em]", past && !cancelled && "text-muted-foreground")}>{l.start}</span>
-        {done && !cancelled && <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-brand" />}
+      {!cancelled && <span aria-hidden className={cn("absolute inset-y-2 left-0 w-[3.5px] rounded-r-full transition-all duration-200 group-hover/chip:inset-y-1", l.clash ? "bg-danger" : roomTone(l.room), past && "opacity-50")} />}
+      <div className="flex items-center justify-between gap-1">
+        <span className={cn("num text-[12px] font-extrabold tracking-[-0.01em]", past && !cancelled ? "text-muted-foreground" : today ? "text-brand-ink" : "text-foreground")}>{l.start}</span>
+        <span className="flex items-center gap-1">
+          {tag && <span className="rounded bg-muted px-1 py-0.5 text-[9.5px] leading-none font-extrabold tracking-wide text-foreground/75">{tag}</span>}
+          {done && !cancelled && <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-brand" />}
+        </span>
       </div>
-      <div className={cn("font-semibold break-words", past && !cancelled && "text-muted-foreground")}>{l.group}</div>
-      {!compact && (l.room ?? l.teacher) && <div className="mt-0.5 truncate text-[10.5px] font-medium text-muted-foreground/90">{l.room ?? l.teacher}</div>}
+      <div className={cn("mt-0.5 truncate text-[12.5px] font-bold tracking-[-0.01em]", past && !cancelled && "text-muted-foreground")}>{track}</div>
+      {sub && <div className={cn("truncate text-[11.5px] font-semibold", past && !cancelled ? "text-muted-foreground/80" : "text-foreground/75")}>{sub}</div>}
+      {!compact && (l.room ?? l.teacher) && <div className="mt-1 truncate text-[10.5px] font-medium text-muted-foreground">{l.room ?? l.teacher}</div>}
     </Link>
   );
 }
