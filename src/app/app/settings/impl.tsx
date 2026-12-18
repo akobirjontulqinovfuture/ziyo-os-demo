@@ -39,6 +39,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           {TABS.map((k) => (
             <Link key={k} href={"?tab=" + k} scroll={false} aria-current={tab === k ? "page" : undefined}
               className={cn("tap shrink-0 rounded-xl px-3.5 py-2 text-sm font-semibold whitespace-nowrap", tab === k ? "bg-surface shadow-soft" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>
+              <span aria-hidden className={cn("num mr-2 hidden text-[11px] font-extrabold lg:inline", tab === k ? "text-brand-ink" : "text-muted-foreground/50")}>{String(TABS.indexOf(k) + 1).padStart(2, "0")}</span>
               {t(("set.tab." + k) as Key)}
             </Link>
           ))}
