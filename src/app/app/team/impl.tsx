@@ -64,6 +64,25 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
         ))}
       </SlideNav>
 
+      {tab === "members" && manage && (
+        <div className="mb-4 grid grid-cols-2 gap-2.5 md:grid-cols-4 md:gap-3">
+          {(["director", "admin", "accountant", "teacher"] as RoleKey[]).map((r) => {
+            const n = data.members.filter((m) => m.role === r && m.status !== "invited").length;
+            const extra = r === "teacher" ? data.teachers.length : 0;
+            return (
+              <div key={r} className={cn("rounded-[18px] border p-3.5 sm:p-4", n > 0 ? "border-brand/25 bg-brand-soft/40 dark:bg-brand/10" : "border-black/[0.06] bg-surface dark:border-white/[0.06]")}>
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-[13px] font-bold">{t(("role." + r) as Key)}</span>
+                  <span className={cn("num font-heading text-xl font-extrabold", n > 0 ? "text-brand-ink" : "text-muted-foreground/60")}>{n}</span>
+                </div>
+                <p className="mt-1 line-clamp-2 text-[11.5px] leading-snug text-muted-foreground">{t(("team.roleHint." + r) as Key)}</p>
+                {r === "teacher" && <p className="num mt-2 text-[11px] font-bold text-foreground/75">{t("team.teachers", { n: extra })}</p>}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
       {tab === "members" && (
         <Card>
           <CardHead title={t("team.members", { n: data.members.length })} hint={t("team.membersHint")} />

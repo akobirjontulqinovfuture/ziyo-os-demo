@@ -60,6 +60,11 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
             <div className="text-[13px] font-medium text-muted-foreground">{t("student.debt")}</div>
             <div className={cn("num mt-1.5 font-heading text-2xl font-extrabold tracking-[-0.03em]", money.debt > 0 ? "text-danger" : "text-brand-ink")}>{money.debt > 0 ? formatUZS(money.debt) : t("student.noDebt")}</div>
             {money.balance < 0 && <div className="mt-1 text-xs text-muted-foreground">{t("student.advance", { amount: formatUZS(-money.balance) })}</div>}
+            {money.invoices.length > 0 && (
+              <div className="mt-2.5 flex gap-[3px]" aria-hidden>
+                {money.invoices.slice(-12).map((iv) => <span key={iv.id} className={cn("h-2.5 min-w-1.5 flex-1 rounded-[3px]", iv.state === "paid" ? "bg-brand" : iv.state === "partial" ? "bg-warn" : "bg-danger/80")} />)}
+              </div>
+            )}
           </div>
         )}
         <div className="lift rounded-[20px] border border-black/[0.06] bg-surface p-4 shadow-soft dark:border-white/[0.06]">

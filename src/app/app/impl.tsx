@@ -56,8 +56,8 @@ function DebtAging({ buckets }: { buckets: { n: number; amount: number }[] }) {
       <div className="flex h-2 w-full gap-[2px] overflow-hidden rounded-full sm:ml-auto">
         {buckets.map((b, i) => b.amount > 0 && <span key={i} className={cn("bar-grow h-full rounded-[2px]", colors[i])} style={{ width: Math.max(6, (b.amount / total) * 100) + "%", animationDelay: i * 90 + "ms" }} />)}
       </div>
-      <div className="mt-1.5 grid grid-cols-3 gap-1 text-[10px] leading-none font-bold text-muted-foreground">
-        {buckets.map((b, i) => <span key={i} className="num whitespace-nowrap"><span className={cn("mr-1 inline-block h-2 w-[3px] rounded-full align-middle", colors[i])} />{labels[i]}<span className="ml-1 text-foreground/80">{b.n}</span></span>)}
+      <div className="mt-1.5 grid grid-cols-3 gap-x-2 gap-y-1 text-[10px] leading-none font-bold text-muted-foreground max-sm:grid-cols-2">
+        {buckets.map((b, i) => <span key={i} className="num whitespace-nowrap"><span className={cn("mr-1 inline-block h-2 w-[3px] rounded-full align-middle", colors[i])} />{labels[i]}<span className="font-semibold text-muted-foreground/70"> kun</span><span className="ml-1 text-foreground/80">{b.n}</span></span>)}
       </div>
     </div>
   );
