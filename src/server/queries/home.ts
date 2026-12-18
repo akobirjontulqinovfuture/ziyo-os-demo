@@ -13,6 +13,8 @@ export type HomeData = {
   kpi: { students: number; revenue: number | null; debt: number | null; lessonsToday: number };
   /** Small series for KPI sparklines: 8 weekly points (students, revenue) and this week's lessons per day. */
   trend: { students: number[]; revenue: number[] | null; lessons: number[]; lessonsTodayIndex: number };
+  /** Debt split by how long it is overdue: up to 7 days, 8-30, over 30. Real amounts, for the debt KPI mini bar. */
+  debtAging: { n: number; amount: number }[] | null;
   items: ActionItem[];
   lessons: TodayLesson[];
   drafts: { id: string; kind: string; body: string; student: string | null; connected: boolean }[];
@@ -91,6 +93,7 @@ export async function loadHome(ctx: Ctx): Promise<HomeData> {
   let debtTotal: number | null = null;
   let overdue: Snapshot["overdue"] = [];
   let debtById = new Map<string, number>();
+  let debtAging: HomeData["debtAging"] = null;
   if (money) {
     const ms = tashkentMidnight(monthStart(today));
     revenue = okPayments.reduce((s, p) => (p.t >= ms ? s + p.amount : s), 0);
@@ -98,6 +101,14 @@ export async function loadHome(ctx: Ctx): Promise<HomeData> {
     debtTotal = dl.reduce((s, x) => s + x.debt, 0);
     overdue = dl.map((x) => ({ studentId: x.id, name: x.full_name, debt: x.debt, oldestDue: x.oldest }));
     debtById = new Map(dl.map((x) => [x.id, x.debt]));
+    debtAging = [{ n: 0, amount: 0 }, { n: 0, amount: 0 }, { n: 0, amount: 0 }];
+    const t0 = Date.parse(today + "T00:00:00Z");
+    for (const x of dl) {
+      const days = Math.round((t0 - Date.parse(x.oldest + "T00:00:00Z")) / 86_400_000);
+      const b = debtAging[days > 30 ? 2 : days > 7 ? 1 : 0];
+      b.n++;
+      b.amount += x.debt;
+    }
   }
 
   const openStages = new Set(["new", "contacted", "trial"]);
@@ -175,6 +186,7 @@ export async function loadHome(ctx: Ctx): Promise<HomeData> {
   return {
     kpi: { students, revenue, debt: debtTotal, lessonsToday: todayLessons.length },
     trend: { students: studentTrend, revenue: revenueTrend, lessons: lessonTrend, lessonsTodayIndex: Math.round((Date.parse(today) - Date.parse(wk)) / 86_400_000) },
+    debtAging,
     items,
     lessons: todayLessons,
     drafts,

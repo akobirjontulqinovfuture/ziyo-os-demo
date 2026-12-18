@@ -40,9 +40,9 @@ function Ring({ left, peak, burst }: { left: number; peak: number; burst: number
   const R = 17, C = 2 * Math.PI * R;
   const done = peak > 0 ? (peak - left) / peak : 1;
   return (
-    <span className="relative grid size-11 shrink-0 place-items-center" aria-hidden>
+    <span className="relative grid size-11 shrink-0 place-items-center rounded-full bg-muted/60 sm:bg-transparent" aria-hidden>
       <svg viewBox="0 0 44 44" className="absolute inset-0 -rotate-90">
-        <circle cx="22" cy="22" r={R} fill="none" stroke="currentColor" strokeWidth="4" className="text-muted" />
+        <circle cx="22" cy="22" r={R} fill="none" stroke="currentColor" strokeWidth="4" className="text-foreground/20" />
         <circle cx="22" cy="22" r={R} fill="none" stroke="var(--brand)" strokeWidth="4" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - done)} className="ring-progress" />
       </svg>
       <span key={left} className="count-pop num text-sm font-extrabold">{left}</span>
@@ -62,7 +62,7 @@ export function TodayPanel({ items }: { items: ActionItem[] }) {
           <p className="mt-0.5 text-[13px] text-muted-foreground">{t("today.sub")}</p>
         </div>
         <div className="flex items-center gap-3">
-          {peak > 0 && <span className="num hidden text-right text-xs leading-tight font-semibold text-muted-foreground sm:block"><span className="block text-[15px] font-extrabold text-foreground">{peak - items.length} / {peak}</span>{t("common.doneBurst")}</span>}
+          {peak > 0 && <span className="num text-right text-[11px] leading-tight font-semibold whitespace-nowrap text-muted-foreground sm:text-xs"><span className="block text-[13px] font-extrabold text-foreground sm:text-[15px]">{peak - items.length} / {peak}</span><span className="hidden sm:inline">{t("common.doneBurst")}</span></span>}
           <Ring left={items.length} peak={peak} burst={burst} />
         </div>
       </div>

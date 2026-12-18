@@ -66,15 +66,26 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
           <div className="text-[13px] font-medium text-muted-foreground">{t("student.attendance30")}</div>
           <div className="num mt-1.5 font-heading text-2xl font-extrabold tracking-[-0.03em]">{pct === null ? "—" : pct + "%"}</div>
           <div className="mt-1 text-xs text-muted-foreground">{t("student.lessonsOf", { a: data.stats.present, b: data.stats.total })}</div>
+          {data.attendance.length > 0 && (
+            <div className="mt-2.5 flex flex-wrap gap-[3px]" aria-hidden>
+              {data.attendance.slice(0, 14).reverse().map((a, i) => <span key={i} className={cn("h-2.5 min-w-1.5 flex-1 rounded-[3px]", DOT[a.status])} />)}
+            </div>
+          )}
         </div>
         <div className="lift rounded-[20px] border border-black/[0.06] bg-surface p-4 shadow-soft dark:border-white/[0.06]">
           <div className="text-[13px] font-medium text-muted-foreground">{t("student.avgGrade")}</div>
           <div className="num mt-1.5 font-heading text-2xl font-extrabold tracking-[-0.03em]">{data.stats.avgGrade ?? "—"}</div>
           <div className="mt-1 text-xs text-muted-foreground">{t("student.gradeScale")}</div>
+          {data.stats.avgGrade != null && (
+            <div className="mt-2.5 flex gap-[3px]" aria-hidden>
+              {[1, 2, 3, 4, 5].map((g) => <span key={g} className={cn("h-2.5 flex-1 rounded-[3px]", g <= Math.round(Number(data.stats.avgGrade)) ? "bg-brand" : "bg-muted")} />)}
+            </div>
+          )}
         </div>
         <div className="lift rounded-[20px] border border-black/[0.06] bg-surface p-4 shadow-soft dark:border-white/[0.06]">
           <div className="text-[13px] font-medium text-muted-foreground">{t("student.groups")}</div>
           <div className="num mt-1.5 font-heading text-2xl font-extrabold tracking-[-0.03em]">{data.enrollments.length}</div>
+          {data.enrollments.length > 0 && <div className="mt-1 line-clamp-2 text-xs text-muted-foreground">{data.enrollments.map((e) => e.group).filter(Boolean).join(", ")}</div>}
         </div>
       </div>
 

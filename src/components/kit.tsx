@@ -34,7 +34,7 @@ export function CardHead({ title, hint, actions, className }: { title: React.Rea
   );
 }
 
-export function Stat({ label, value, hint, tone = "default", href, icon, spark, sparkHighlight, trend }: { label: string; value: React.ReactNode; hint?: React.ReactNode; tone?: "default" | "brand" | "danger"; href?: string; icon?: React.ReactNode; spark?: number[]; sparkHighlight?: number; trend?: boolean }) {
+export function Stat({ label, value, hint, tone = "default", href, icon, spark, sparkHighlight, trend, foot }: { label: string; value: React.ReactNode; hint?: React.ReactNode; tone?: "default" | "brand" | "danger"; href?: string; icon?: React.ReactNode; spark?: number[]; sparkHighlight?: number; trend?: boolean; foot?: React.ReactNode }) {
   const hasSpark = !!spark && spark.length > 1;
   const inner = (
     <>
@@ -55,6 +55,7 @@ export function Stat({ label, value, hint, tone = "default", href, icon, spark, 
         {hasSpark && <Sparkline data={spark!} highlight={sparkHighlight} tone={tone === "danger" ? "danger" : tone === "brand" ? "brand" : "ink"} className="!hidden !h-6 shrink-0 sm:!block sm:w-[44%] sm:max-w-[120px]" />}
       </div>
       {hasSpark && <Sparkline data={spark!} highlight={sparkHighlight} tone={tone === "danger" ? "danger" : tone === "brand" ? "brand" : "ink"} className="mt-2 !h-5 w-full sm:!hidden" />}
+      {foot && <div className="mt-2">{foot}</div>}
     </>
   );
   const cls = "card-elevated group relative block overflow-hidden rounded-[20px] border border-black/[0.07] bg-surface py-3.5 pr-3.5 pl-4 sm:py-4 sm:pr-4 sm:pl-5 md:py-[18px] md:pr-5 md:pl-6 dark:border-white/[0.08]";

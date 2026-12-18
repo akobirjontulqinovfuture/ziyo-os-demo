@@ -215,7 +215,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
               {data.debtList.map((d) => {
                 const late = daysAgo(d.oldest, today);
                 return (
-                  <li key={d.id} className="trow group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3.5 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_130px_140px_auto] md:gap-x-4 md:px-5 md:py-3">
+                  <li key={d.id} className="trow group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3.5 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_124px_120px_auto] md:gap-x-4 lg:grid-cols-[minmax(240px,300px)_minmax(180px,230px)_140px_140px_auto_minmax(0,1fr)] lg:gap-x-6 md:px-5 md:py-3">
                     <span className="flex min-w-0 items-center gap-3">
                       <Initials name={d.full_name} className="size-9 text-xs transition-transform duration-300 group-hover:scale-105 md:size-8" />
                       <span className="min-w-0">

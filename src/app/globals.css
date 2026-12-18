@@ -464,3 +464,7 @@
   /* Cards settle in with a hair more depth on hover when they are links. */
   .kpi-num { font-feature-settings: "tnum", "ss01"; }
 }
+
+/* v6: debt aging segments grow in from the left */
+@keyframes bar-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.bar-grow { transform-origin: left center; animation: bar-grow 600ms var(--ease-out-soft) both; }

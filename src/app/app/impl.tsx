@@ -11,6 +11,7 @@ import { Drafts } from "@/components/home/drafts";
 import { OnboardingResume } from "@/components/home/onboarding-resume";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { LOCALE_TAG } from "@/i18n/config";
+import { cn } from "@/lib/utils";
 import { integrationStatus } from "@/lib/integrations/status";
 
 
@@ -30,7 +31,7 @@ export default async function HomePage() {
       <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
         <Stat label={t("kpi.students")} value={<CountUp value={data.kpi.students} />} href="/app/students" icon={<GraduationCap />} spark={data.trend.students} trend />
         {data.kpi.revenue !== null && <Stat label={t("kpi.revenue")} value={<CountUp value={data.kpi.revenue} money />} hint={t("kpi.revenueHint")} tone="brand" href="/app/finance" icon={<Wallet />} spark={data.trend.revenue ?? undefined} />}
-        {data.kpi.debt !== null && <Stat label={t("kpi.debt")} value={<CountUp value={data.kpi.debt} money />} hint={t("kpi.debtHint")} tone={data.kpi.debt > 0 ? "danger" : "default"} href="/app/finance?tab=debtors" icon={<HandCoins />} />}
+        {data.kpi.debt !== null && <Stat label={t("kpi.debt")} value={<CountUp value={data.kpi.debt} money />} hint={t("kpi.debtHint")} tone={data.kpi.debt > 0 ? "danger" : "default"} href="/app/finance?tab=debtors" icon={<HandCoins />} foot={data.debtAging ? <DebtAging buckets={data.debtAging} /> : undefined} />}
         <Stat label={t("kpi.lessonsToday")} value={<CountUp value={data.kpi.lessonsToday} />} href="/app/groups?view=day" icon={<CalendarDays />} spark={data.trend.lessons} sparkHighlight={data.trend.lessonsTodayIndex} />
       </div>
       <div className="mt-5 grid gap-5 md:mt-6 lg:grid-cols-[minmax(0,1fr)_360px]">
@@ -41,5 +42,23 @@ export default async function HomePage() {
         </div>
       </div>
     </>
+  );
+}
+
+/** Stacked bar of outstanding debt by overdue age (≤7, 8–30, >30 days), with debtor counts. */
+function DebtAging({ buckets }: { buckets: { n: number; amount: number }[] }) {
+  const total = buckets.reduce((a, b) => a + b.amount, 0);
+  if (total <= 0) return null;
+  const colors = ["bg-warn/45", "bg-warn/75", "bg-danger/80"];
+  const labels = ["≤7", "8–30", "30+"];
+  return (
+    <div className="w-full" aria-hidden>
+      <div className="flex h-2 w-full gap-[2px] overflow-hidden rounded-full sm:ml-auto">
+        {buckets.map((b, i) => b.amount > 0 && <span key={i} className={cn("bar-grow h-full rounded-[2px]", colors[i])} style={{ width: Math.max(6, (b.amount / total) * 100) + "%", animationDelay: i * 90 + "ms" }} />)}
+      </div>
+      <div className="mt-1.5 grid grid-cols-3 gap-1 text-[10px] leading-none font-bold text-muted-foreground">
+        {buckets.map((b, i) => <span key={i} className="num whitespace-nowrap"><span className={cn("mr-1 inline-block h-2 w-[3px] rounded-full align-middle", colors[i])} />{labels[i]}<span className="ml-1 text-foreground/80">{b.n}</span></span>)}
+      </div>
+    </div>
   );
 }

@@ -137,7 +137,7 @@ export default async function GroupsPage({ searchParams }: { searchParams: Promi
             {Array.from({ length: 7 }, (_, i) => addDays(ws, i)).map((d) => {
               const list = data.lessons.filter((l) => l.date === d);
               return (
-                <div key={d} className={cn("card-elevated rounded-[18px] border border-black/[0.07] bg-surface p-3 dark:border-white/[0.08]", d === today && "ring-2 ring-brand/60")}>
+                <div key={d} className={cn("card-elevated rounded-[18px] border border-black/[0.07] bg-surface p-3 dark:border-white/[0.08]", d === today && "border-brand/50 ring-2 ring-brand/50", d < today && "bg-muted/40 opacity-80")}>
                   <Link href={link({ view: "day", date: d })} className="mb-2 flex items-center justify-between text-xs font-bold">
                     <span className={cn(d === today ? "text-brand-ink" : "text-foreground")}>{t(DAY[isoWeekday(d) - 1])}</span>
                     <span className="num text-muted-foreground">{d}</span>
@@ -152,24 +152,30 @@ export default async function GroupsPage({ searchParams }: { searchParams: Promi
             })}
           </div>
           <div className="scrollbar-none hidden overflow-x-auto md:block">
-          <div className="grid min-w-[820px] grid-cols-7 gap-2">
+          <div className="grid min-w-[820px] grid-cols-7 gap-1.5 rounded-[22px] border border-black/[0.06] bg-surface/70 p-1.5 dark:border-white/[0.06]">
             {Array.from({ length: 7 }, (_, i) => addDays(ws, i)).map((d) => {
               const list = data.lessons.filter((l) => l.date === d);
+              const past = d < today;
+              const isToday = d === today;
               return (
-                <div key={d} className={cn("min-h-40 rounded-[18px] border border-black/[0.06] bg-surface p-2 dark:border-white/[0.06]", d === today && "ring-2 ring-brand/60")}>
-                  <Link href={link({ view: "day", date: d })} className="mb-2 flex items-center justify-between px-1.5 pt-1 text-xs font-bold">
-                    <span className={cn(d === today ? "text-foreground" : "text-muted-foreground")}>{t(DAY[isoWeekday(d) - 1])}</span>
-                    <span className="num text-muted-foreground">{d.slice(8)}</span>
+                <div key={d} className={cn("flex min-h-[440px] flex-col rounded-[16px] border p-1.5 transition-colors", isToday ? "border-brand/45 bg-brand-soft/35 shadow-[inset_0_2px_0_var(--brand)] dark:bg-brand/10" : past ? "border-transparent bg-foreground/[0.045] dark:bg-white/[0.025]" : "border-black/[0.05] bg-background/70 dark:border-white/[0.05]")}>
+                  <Link href={link({ view: "day", date: d })} className="mb-2 flex items-center justify-between px-1 pt-1.5 pb-1">
+                    <span className="flex min-w-0 items-baseline gap-1.5">
+                      <span className={cn("num font-heading text-[20px] leading-none font-extrabold tracking-[-0.03em]", isToday ? "text-brand-ink" : past ? "text-muted-foreground/70" : "text-foreground")}>{Number(d.slice(8))}</span>
+                      <span className={cn("text-[12px] font-bold", isToday ? "text-brand-ink" : "text-muted-foreground")}>{t(DAY[isoWeekday(d) - 1])}</span>
+                    </span>
+                    {isToday ? <span className="rounded-full bg-brand px-1.5 py-0.5 text-[10px] font-extrabold text-brand-foreground">{t("common.today")}</span> : <span className="num text-[10px] font-bold text-muted-foreground/70">{list.length || ""}</span>}
                   </Link>
-                  <div className="grid gap-1.5">
-                    {list.map((l) => <WeekChip key={l.id} l={l} />)}
-                    {list.length === 0 && <span className="px-1.5 text-[11px] text-muted-foreground/60">—</span>}
+                  <div className="grid content-start gap-1.5">
+                    {list.map((l) => <WeekChip key={l.id} l={l} past={past} today={isToday} />)}
+                    {list.length === 0 && <span className="mx-1 mt-1 rounded-lg border border-dashed border-border/80 py-3 text-center text-[11px] text-muted-foreground/50">—</span>}
                   </div>
                 </div>
               );
             })}
           </div>
         </div>
+        <WeekLegend lessons={data.lessons} t={t} />
         </>
       )}
 
@@ -231,14 +237,41 @@ export default async function GroupsPage({ searchParams }: { searchParams: Promi
   );
 }
 
-function WeekChip({ l, compact }: { l: LessonRow; compact?: boolean }) {
+const ROOM_ACCENT = ["bg-brand", "bg-info", "bg-warn", "bg-foreground/60", "bg-danger/70"] as const;
+function roomTone(room: string | null) {
+  if (!room) return ROOM_ACCENT[3];
+  const n = Number((room.match(/\d+/) ?? [])[0]);
+  const h = Number.isFinite(n) && n > 0 ? n - 1 : [...room].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7);
+  return ROOM_ACCENT[Math.abs(h) % ROOM_ACCENT.length];
+}
+
+function WeekChip({ l, compact, past, today }: { l: LessonRow; compact?: boolean; past?: boolean; today?: boolean }) {
   const cancelled = l.status === "cancelled";
+  const done = l.enrolled > 0 && l.marked >= l.enrolled;
   return (
-    <Link href={"/app/group?id=" + l.group_id + "&lesson=" + l.id} className={cn("tap block rounded-lg border px-2 py-1.5 text-[12px] leading-tight hover:border-foreground/30", cancelled ? "bg-muted text-muted-foreground line-through" : "bg-background", l.clash && !cancelled && "border-danger bg-danger-soft")}>
-      <div className="num font-bold">{l.start}</div>
-      <div className="font-semibold break-words">{l.group}</div>
-      {!compact && <div className="truncate text-[11px] text-muted-foreground">{l.room ?? l.teacher ?? ""}</div>}
+    <Link href={"/app/group?id=" + l.group_id + "&lesson=" + l.id} className={cn("tap lift relative block overflow-hidden rounded-[10px] border py-1.5 pr-1.5 pl-2.5 text-[12px] leading-tight hover:border-foreground/25",
+      cancelled ? "border-transparent bg-muted text-muted-foreground line-through" : past ? "border-black/[0.04] bg-surface/55 opacity-80 dark:border-white/[0.05]" : "border-black/[0.07] bg-surface shadow-[0_1px_2px_rgb(17_24_39/0.05)] dark:border-white/[0.08]",
+      today && !cancelled && "bg-surface",
+      l.clash && !cancelled && "border-danger bg-danger-soft")}>
+      {!cancelled && <span aria-hidden className={cn("absolute inset-y-1.5 left-0 w-[3px] rounded-r-full", l.clash ? "bg-danger" : roomTone(l.room), past && "opacity-50")} />}
+      <div className="flex items-center gap-1.5">
+        <span className={cn("num text-[12px] font-extrabold tracking-[-0.01em]", past && !cancelled && "text-muted-foreground")}>{l.start}</span>
+        {done && !cancelled && <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-brand" />}
+      </div>
+      <div className={cn("font-semibold break-words", past && !cancelled && "text-muted-foreground")}>{l.group}</div>
+      {!compact && (l.room ?? l.teacher) && <div className="mt-0.5 truncate text-[10.5px] font-medium text-muted-foreground/90">{l.room ?? l.teacher}</div>}
     </Link>
+  );
+}
+
+function WeekLegend({ lessons, t }: { lessons: LessonRow[]; t: (k: Key) => string }) {
+  const rooms = [...new Set(lessons.filter((l) => l.status === "scheduled" && l.room).map((l) => l.room!))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  if (rooms.length === 0) return null;
+  return (
+    <div className="mt-2.5 hidden flex-wrap items-center gap-x-4 gap-y-1 px-2 text-[11px] font-semibold text-muted-foreground md:flex">
+      <span className="text-muted-foreground/70">{t("groups.view.rooms")}:</span>
+      {rooms.map((r) => <span key={r} className="inline-flex items-center gap-1.5"><span aria-hidden className={cn("h-3 w-[3px] rounded-full", roomTone(r))} />{r}</span>)}
+    </div>
   );
 }
 

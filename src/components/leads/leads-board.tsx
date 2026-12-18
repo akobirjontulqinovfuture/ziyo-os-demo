@@ -5,7 +5,7 @@ import { SlideNav } from "@/components/slide-nav";
 import Link from "next/link";
 import { toast } from "sonner";
 import { DndContext, DragOverlay, PointerSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
-import { ArrowRight, ChevronLeft, ChevronRight, Phone, UserCheck, X } from "lucide-react";
+import { ArrowRight, Clock3, ChevronLeft, ChevronRight, Phone, UserCheck, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -27,6 +27,10 @@ export type Lead = {
 };
 const STAGES: Stage[] = ["new", "contacted", "trial", "won", "lost"];
 const DOT: Record<Stage, string> = { new: "bg-info", contacted: "bg-warn", trial: "bg-violet-500", won: "bg-brand", lost: "bg-muted-foreground" };
+// Restrained per-stage identity: a 3px top rule, a tinted count badge and a lane wash. Same hues as the stage dots.
+const RULE: Record<Stage, string> = { new: "bg-info/70", contacted: "bg-warn/70", trial: "bg-violet-500/70", won: "bg-brand", lost: "bg-muted-foreground/50" };
+const BADGE: Record<Stage, string> = { new: "bg-info-soft text-info", contacted: "bg-warn-soft text-warn", trial: "bg-violet-500/10 text-violet-600 dark:text-violet-300", won: "bg-brand-soft text-brand-ink", lost: "bg-muted text-muted-foreground" };
+const LANE: Record<Stage, string> = { new: "bg-info/[0.045]", contacted: "bg-warn/[0.05]", trial: "bg-violet-500/[0.045]", won: "bg-brand/[0.06]", lost: "bg-muted/70" };
 
 function contactState(l: Lead, now: number): "overdue" | "soon" | null {
   if (l.stage === "won" || l.stage === "lost") return null;
@@ -129,7 +133,14 @@ export function LeadsBoard({ leads: initial, options, focus, course, canConvert,
           {STAGES.map((s) => (
             <Column key={s} stage={s} count={byStage[s].length} hiddenMobile={mobileStage !== s}>
               {byStage[s].length === 0 ? (
-                <p className="rounded-xl border border-dashed px-3 py-6 text-center text-xs text-muted-foreground">{t(("leads.empty." + s) as Key)}</p>
+                <div className="grid flex-1 place-items-center rounded-xl border border-dashed border-foreground/12 px-3 py-8 text-center lg:min-h-[200px]">
+                  <div>
+                    <span aria-hidden className={cn("mx-auto mb-2 grid size-9 place-items-center rounded-full", BADGE[s])}>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="5" width="16" height="14" rx="3" /><path d="M8 10h8M8 14h5" /></svg>
+                    </span>
+                    <p className="text-xs font-semibold text-muted-foreground">{t(("leads.empty." + s) as Key)}</p>
+                  </div>
+                </div>
               ) : (
                 byStage[s].map((l) => <LeadCard key={l.id} lead={l} now={now} focused={focus === l.id} onOpen={() => setOpen(l)} onMove={(to) => move(l, to)} />)
               )}
@@ -160,14 +171,22 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
 function Column({ stage, count, hiddenMobile, children }: { stage: Stage; count: number; hiddenMobile?: boolean; children: React.ReactNode }) {
   const { t } = useT();
   const { setNodeRef, isOver } = useDroppable({ id: stage });
+  const movable = stage !== "won";
   return (
-    <section ref={setNodeRef} aria-label={t(("leads.stage." + stage) as Key)} className={cn("flex flex-col rounded-2xl bg-muted/60 p-2.5 transition-colors duration-150 md:p-2", hiddenMobile && "hidden lg:flex", isOver && "bg-brand-soft ring-2 ring-brand/40")}>
-      <header className="flex items-center gap-2 px-2 pt-1.5 pb-2.5">
+    <section ref={setNodeRef} aria-label={t(("leads.stage." + stage) as Key)} className={cn("relative flex flex-col overflow-hidden rounded-[18px] border border-black/[0.05] p-2 pt-3 transition-colors duration-150 lg:min-h-[520px] dark:border-white/[0.06]", LANE[stage], hiddenMobile && "hidden lg:flex", isOver && "bg-brand-soft ring-2 ring-brand/40")}>
+      <span aria-hidden className={cn("absolute inset-x-4 top-0 h-[3px] rounded-b-full", RULE[stage])} />
+      <header className="flex items-center gap-2 px-1.5 pt-1 pb-2.5">
         <span className={cn("size-2 rounded-full", DOT[stage])} aria-hidden />
-        <h2 className="text-[13px] font-bold">{t(("leads.stage." + stage) as Key)}</h2>
-        <span className="num ml-auto text-xs font-bold text-muted-foreground">{count}</span>
+        <h2 className="text-[13px] font-extrabold tracking-[-0.01em]">{t(("leads.stage." + stage) as Key)}</h2>
+        <span className={cn("num ml-auto grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[11px] font-extrabold", BADGE[stage])}>{count}</span>
       </header>
       <div className="grid gap-2">{children}</div>
+      {count > 0 && movable && (
+        <div aria-hidden className="mt-2 hidden min-h-14 flex-1 place-items-center rounded-xl border border-dashed border-foreground/10 text-muted-foreground/40 lg:grid">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
+        </div>
+      )}
+      {count > 0 && !movable && <div aria-hidden className="hidden flex-1 lg:block" />}
     </section>
   );
 }
@@ -210,15 +229,16 @@ function CardBody({ lead, now, lifted }: { lead: Lead; now: number; lifted?: boo
   const { t } = useT();
   const cs = contactState(lead, now);
   return (
-    <div className={cn("rounded-xl border bg-surface p-3 shadow-soft transition-shadow duration-150 hover:shadow-md", lifted && "rotate-[1.5deg] shadow-xl", cs === "overdue" && "border-danger/40")}>
-      <p className="truncate pr-16 text-sm font-bold">{lead.name}</p>
+    <div className={cn("relative overflow-hidden rounded-xl border bg-surface p-3 pl-3.5 shadow-soft transition-[box-shadow,transform] duration-200 hover:-translate-y-px hover:shadow-md", lifted && "rotate-[1.5deg] shadow-xl", cs === "overdue" ? "border-danger/35" : "border-black/[0.07] dark:border-white/[0.08]")}>
+      {cs === "overdue" && <span aria-hidden className="absolute inset-y-2.5 left-0 w-[3px] rounded-r-full bg-danger/80" />}
+      <p className="truncate pr-16 text-sm font-extrabold tracking-[-0.01em]">{lead.name}</p>
       <p className="num mt-0.5 text-xs text-muted-foreground">{formatPhone(lead.phone)}</p>
       <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
         {lead.course && <span className="rounded-md bg-muted px-1.5 py-0.5">{lead.course}</span>}
-        {lead.source && <span className="text-muted-foreground">{t(("lead.src." + lead.source) as Key)}</span>}
+        {lead.source && <span className="inline-flex items-center gap-1 text-muted-foreground"><span aria-hidden className="size-1 rounded-full bg-muted-foreground/50" />{t(("lead.src." + lead.source) as Key)}</span>}
       </div>
       {cs === "overdue" ? (
-        <p className="mt-2 text-[11px] font-bold text-danger">{lead.nextContactAt ? t("leads.callOverdue", { at: when(lead.nextContactAt) }) : t("leads.waiting", { ago: ago(lead.createdAt, now, t) })}</p>
+        <p className="mt-2 inline-flex items-center gap-1 rounded-md bg-danger-soft px-1.5 py-0.5 text-[11px] font-bold text-danger"><Clock3 className="size-3" />{lead.nextContactAt ? t("leads.callOverdue", { at: when(lead.nextContactAt) }) : t("leads.waiting", { ago: ago(lead.createdAt, now, t) })}</p>
       ) : cs === "soon" && lead.nextContactAt ? (
         <p className="mt-2 text-[11px] font-bold text-warn">{t("leads.callAt", { at: when(lead.nextContactAt) })}</p>
       ) : lead.stage === "lost" && lead.lostReason ? (

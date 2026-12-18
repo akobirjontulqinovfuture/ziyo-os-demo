@@ -88,15 +88,15 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
           <Empty icon={<GraduationCap />} title={q ? t("students.notFound") : t("students.empty")} text={q ? undefined : t("students.emptySub")} action={!q && can(ctx.perms, "students.write") ? <QuickButton kind="student" /> : undefined} />
         ) : (
           <>
-            <div className="hidden grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_140px_110px] gap-4 border-b bg-muted/45 px-5 py-2.5 text-[11px] font-bold tracking-[0.06em] text-muted-foreground uppercase md:grid">
-              <span>{t("students.col.name")}</span><span>{t("students.col.groups")}</span><span className="text-right">{money ? t("students.col.debt") : ""}</span><span className="text-right">{t("students.col.status")}</span>
+            <div className="hidden grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_120px_100px] lg:grid-cols-[minmax(260px,340px)_minmax(200px,260px)_140px_110px_minmax(0,1fr)] gap-4 border-b bg-muted/45 px-5 py-2.5 text-[11px] font-bold tracking-[0.06em] text-muted-foreground uppercase md:grid">
+              <span>{t("students.col.name")}</span><span>{t("students.col.groups")}</span><span className="text-right lg:col-start-3 lg:text-left">{money ? t("students.col.debt") : ""}</span><span className="text-right lg:col-start-4 lg:text-left">{t("students.col.status")}</span>
             </div>
             <ul className="divide-y">
               {rows.map((s) => {
                 const debt = debtMap.get(s.id) ?? 0;
                 return (
                   <li key={s.id} className="trow group relative">
-                    <Link href={"/app/student?id=" + s.id} className="tap grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3.5 md:grid-cols-[minmax(0,2fr)_minmax(0,1.5fr)_140px_110px] md:gap-x-4 md:gap-y-1 md:px-5 md:py-3">
+                    <Link href={"/app/student?id=" + s.id} className="tap grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3.5 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_120px_100px] lg:grid-cols-[minmax(260px,340px)_minmax(200px,260px)_140px_110px_minmax(0,1fr)] md:gap-x-4 md:gap-y-1 md:px-5 md:py-3">
                       <span className="flex min-w-0 items-center gap-3">
                         <Initials name={s.full_name} className="size-10 transition-transform duration-300 group-hover:scale-105 md:size-9" />
                         <span className="min-w-0">
@@ -105,8 +105,8 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
                         </span>
                       </span>
                       <span className="hidden min-w-0 gap-1 overflow-hidden md:flex">{s.groups ? s.groups.split(", ").map((g) => <span key={g} className="truncate rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-foreground/75">{g}</span>) : <span className="rounded-full bg-warn-soft px-2.5 py-1 text-xs font-semibold text-warn">{t("students.noGroup")}</span>}</span>
-                      <span className="text-right text-sm font-bold">{money && debt > 0 ? <span className="inline-flex items-center gap-1.5"><span className="size-1.5 shrink-0 rounded-full bg-danger" /><Money value={debt} className="text-danger" /></span> : money ? <span className="hidden font-medium text-muted-foreground md:inline">—</span> : null}</span>
-                      <span className="hidden text-right transition-opacity duration-200 group-hover:opacity-0 md:block">
+                      <span className="text-right text-sm font-bold lg:col-start-3 lg:text-left">{money && debt > 0 ? <span className="inline-flex items-center gap-1.5"><span className="size-1.5 shrink-0 rounded-full bg-danger" /><Money value={debt} className="text-danger" /></span> : money ? <span className="hidden font-medium text-muted-foreground md:inline">—</span> : null}</span>
+                      <span className="hidden text-right transition-opacity lg:col-start-4 lg:text-left duration-200 group-hover:opacity-0 md:block">
                         <Pill tone={s.status === "active" ? "green" : s.status === "paused" ? "amber" : "gray"}>{t(("student.status." + s.status) as "student.status.active")}</Pill>
                       </span>
                       {/* Mobile card footer: group chips + status pill */}
