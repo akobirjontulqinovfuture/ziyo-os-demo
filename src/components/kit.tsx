@@ -17,7 +17,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
 
 export function Card({ className, children, ...rest }: React.ComponentProps<"section">) {
   return (
-    <section className={cn("card-elevated rounded-[20px] border border-black/[0.07] bg-surface dark:border-white/[0.08]", className)} {...rest}>
+    <section className={cn("card-elevated min-w-0 rounded-[20px] border border-black/[0.07] bg-surface dark:border-white/[0.08]", className)} {...rest}>
       {children}
     </section>
   );
